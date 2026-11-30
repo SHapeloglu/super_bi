@@ -146,3 +146,10 @@ Eski v2 dosyası kaldırıldı; tek kaynak bu dosya ve `task.md`.
 - **4.2 NLQ:** kural tabanlı iskelet var (`app/services/nlq/`); kabul: Top-N ve toplama kalıpları gerçek veriyle test edilir.
 - **4.3 İlişki editörü:** 2.1 modelinin görseli; önce 2.1.
 - **4.4 Belgeler:** README güncellemesi (task.md 🔜).
+
+## Tasarım notu: oturum token'ı (localStorage → httpOnly çerez)
+- **Durum:** Token `localStorage` (`sb_token`) içinde (`frontend/app.js`). XSS olursa okunur; risk düşük ama kalıcı.
+- **Seçenek A (önerilen):** Sunucu `httpOnly; Secure; SameSite=Strict` çerez verir, frontend token'ı hiç görmez. Değişiklik: `auth.py` (login/logout çerez), `deps.py` (Authorization yerine çerezden okuma, Bearer geriye dönük uyumlu kalabilir), `api.js` (`credentials: "include"`), CSRF koruması (çift gönderim belirteci veya SameSite + yalnız JSON), çıkışta çerez silme.
+- **Seçenek B:** Mevcut yapıyı koru, CSP ekle (`script-src` sıkı) — XSS yüzeyini azaltır ama token'ı korumaz.
+- **Önkoşul:** Canlıda nginx ve `/api/` aynı alan adında; çerez alanı tek host. Test: yeni `tests/security/` dosyası (çerez bayrakları, CSRF reddi, çıkış sonrası token geçersizliği).
+- **Karar bekliyor:** Seçenek A'nın ayrı bir PR olarak planlanması.

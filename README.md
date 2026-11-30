@@ -29,6 +29,7 @@ Kurumsal BI araçları iki uçta kutuplaşmış durumda:
 - 🔎 **Tablo granularity ve ilişki keşfi** (`/api/analyze`) — grain tespiti, sütun sınıflandırma, PK/FK ilişkileri ve orphan testiyle istatistiksel ilişki çıkarımı (`granularity_analyzer.py`). Doğal dil sorgu katmanı (`app/services/nlq/`) kodu var ama henüz hiçbir yerde içe aktarılmıyor.
 - 🌐 **Dialect-agnostic SQL üretimi** — `sqlglot` ile tek bir sorgu tanımı, hedef veritabanına göre doğru SQL'e derlenir (Oracle'da `FETCH FIRST`, MSSQL'de `TOP`/`OFFSET-FETCH` vb.)
 - 👥 **Roller ve paylaşım** — `admin` ve `viewer` rolleri; dataset ve dashboard'lar kullanıcıya ya da role `read` / `write` izniyle paylaşılır (rol paylaşımı yalnız okuma)
+- 🤝 **Bağlantı paylaşımı (viewer)** — sahip bağlantıyı alıcıya `use` izniyle ve izinli tablo listesiyle paylaşır; alıcı sunucu adresi, kimlik bilgisi, şema listesi veya serbest SQL görmez, yalnız izinli tabloları kullanır (PR #20, #28)
 - 🧱 **Satır bazlı güvenlik (RLS)** — veri setine kolon/operatör/değer veya kullanıcı özniteliğine bağlı kurallar; admin atlar, öznitelik eksikse erişim reddedilir
 - 🧪 **Apache Doris (deneysel)** — MySQL protokolü üzerinden (port 9030); canlı Doris ile doğrulanmadı
 
@@ -168,14 +169,24 @@ MSSQL bağlantı dizesi ODBC Driver 18 gerektirir:
 ```
 Sunucu sertifikası varsayılan olarak doğrulanır. Kendinden imzalı sertifika kullanan bir MSSQL için `DATALENS_MSSQL_TRUST_CERT=yes` ayarlanabilir (MITM riskini kabul ederek).
 
+## Testler
+
+```bash
+sh scripts/test.sh security      # güvenlik ve yetki testleri; ortam değişkeni gerektirmez
+sh scripts/test.sh integration   # PostgreSQL/MySQL entegrasyonu; her DB için DATALENS_IT_*_URL gerekir
+node tests/frontend/shared_connections.test.js   # frontend birim testleri (her biri ayrı çalıştırılır)
+```
+
+Frontend testleri `scripts/test.sh` içinde yer almaz; ayrı çalıştırılır. MSSQL ve Oracle entegrasyon testleri elle tetiklenen `integration-heavy` işinde koşar (CI).
+
 ## Proje Yapısı
 
 ```
 super_bi/
 ├── app/
-│   ├── api/              # REST endpoint'leri (auth, connections, datasets, dashboard, query, schema, drivers, history, analyze)
+│   ├── api/              # REST endpoint'leri (auth, connections (+ /shared), datasets, dashboard, query, schema, shares, drivers, history, analyze)
 │   ├── auth/              # JWT kimlik doğrulama
-│   ├── core/              # connector_registry, crypto, repository
+│   ├── core/              # connector_registry, crypto, repository, conn_share (bağlantı paylaşımı), rls, sharing
 │   ├── db/                # SQLite metadata store
 │   ├── models/            # Pydantic şemaları
 │   ├── services/          # sql_builder, expression_builder, sbx_compiler, query_executor, granularity_analyzer
