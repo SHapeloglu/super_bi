@@ -200,3 +200,11 @@ Kayıtlar tarih sırasıyla (eskiden yeniye). Eski `docs/SESSION.md` kayıtları
 - Backend zaten güvenli: analiz ve şema uç noktaları `_load_engine_for_owner` ile yalnız sahibe izin veriyor; alıcıya 404 dönüyor. Sorun yalnız arayüzdeydi: düğme açıktı ve tıklanınca anlamsız hata çıkıyordu.
 - Değişiklik: `canSuggestRelationships` (shared_connections.js); paylaşılan bağlantıda düğme pasif, açıklama metni gösteriliyor (app.js). Test önce yazıldı ve kırmızıyken çalıştırıldı, sonra yeşile döndü.
 - Doğrulama: tests/frontend 5 dosya geçti; app.js sözdizimi temiz. Canlı UI testi yapılmadı.
+
+## 2026-11-30 — Canlı PR #28, README, CI secret ve temizlik kapanışı
+- Canlı: PR #28 (paylaşılan bağlantıda "Önerilen İlişkiler" pasif) sunucuya alındı. Yedek `/root/yedekler/predeploy-20261130-0951/` (superbi.db sha256 + integrity ok, frontend kopyası). Yalnız `frontend/` değişti; konteyner yeniden kurulmadı. Canlıda `OKUBENI_FRONTEND.md` kaldırıldı (public md). Sunucu checkout `a85cb21` (main) ile hizalandı; konteyner `exited` (AutoSleep, beklenen).
+- Yerel e2e (Chromium kuruldu): viewer akışı ve pasif düğme doğrulandı. Canlı tarayıcı testi için viewer hesabı bilgisi bekleniyor.
+- README (PR #29): paylaşım özelliği, test bölümü, güncel proje ağacı. backlog.md: oturum token'ı için httpOnly çerez tasarım notu (uygulama yok).
+- CI (PR #30): MSSQL SA parolası `DL_IT_MSSQL_SA_PASSWORD` GitHub Secret'a taşındı; `ci.yml` ve `test_mssql.py` açık metinden arındı. Manuel heavy çalıştırma (MSSQL + Oracle) secret ile başarılı. Yerel compose varsayılanı bilinçli kaldı; parola git geçmişinde duruyor.
+- Temizlik: eski `/root/superbi/backend/sbx` kopyası silinmedi, `/root/yedekler/superbi-eski-sbx-20261130/` altında arşivlendi (canlı derleyiciyle 213 satır fark).
+- Açık: eski iki test bağlantısının (`e03988d1`, `894d2704`) silinmesi; görev notundaki üç koşuldan (veri sahiplerine bilgi, yedek, Oracle/MSSQL kaynak kararı) yedek hazır, diğer ikisi bekliyor.
