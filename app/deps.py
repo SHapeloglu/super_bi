@@ -60,26 +60,54 @@ def get_user_repo(req: Request):
 # auto_error=False: Token yoksa FastAPI kendi 403 hatasını üretmesin; biz 401 mesajını kendimiz veriyoruz.
 _bearer = HTTPBearer(auto_error=False)
 
+# Tarayıcı oturumu httpOnly çerezde tutulur (JS okuyamaz). Çerez ile gelen isteklerde CSRF'e karşı
+# özel bir başlık aranır: tarayıcı çapraz-site isteğe bu başlığı ekleyemez (CORS ön kontrolü
+# ve SameSite=Strict ile birlikte). API istemcileri (script, testler) Authorization başlığı kullanır.
+SESSION_COOKIE = "sb_session"
+CSRF_HEADER = "x-superbi-istemci"
+_GUVENLI_METODLAR = {"GET", "HEAD", "OPTIONS"}
+
+
+def _belirtec_al(req: Request, creds: Optional[HTTPAuthorizationCredentials]):
+    """Belirteci ve kaynağını döndürür: (token, çerezden_mi). Önce Authorization başlığına bakılır."""
+    if creds is not None and creds.credentials:
+        return creds.credentials, False
+    cerez = req.cookies.get(SESSION_COOKIE)
+    if cerez:
+        return cerez, True
+    return None, False
+
+
+def _csrf_gecerli(req: Request, cerezden: bool) -> bool:
+    """Çerezle kimlik doğrulanan yazma isteklerinde özel başlık zorunlu. Başlığı olmayan Bearer istekleri etkilenmez."""
+    if not cerezden or req.method in _GUVENLI_METODLAR:
+        return True
+    return req.headers.get(CSRF_HEADER) == "web"
+
+
 def get_current_user(
     req: Request,
     creds: Optional[HTTPAuthorizationCredentials] = Depends(_bearer),
 ):
     """
-    Bearer token'ı çözer → TokenData döner. Rol HER İSTEKTE veritabanından okunur: token süresi
-    dolmadan düşürülen ya da silinen kullanıcı hemen etkisiz olur. Token yoksa, geçersizse
-    ya da kullanıcı yoksa 401.
+    Bearer token'ı (veya oturum çerezini) çözer → TokenData döner. Rol HER İSTEKTE veritabanından
+    okunur: token süresi dolmadan düşürülen ya da silinen kullanıcı hemen etkisiz olur. Token yoksa,
+    geçersizse ya da kullanıcı yoksa 401; çerezle gelen yazma isteğinde CSRF başlığı yoksa 403.
 
     Optional kullanım için: Depends(get_current_user_optional)
     """
-    if not creds:
+    token, cerezden = _belirtec_al(req, creds)
+    if not token:
         raise HTTPException(
             status_code=401,
             detail="Kimlik doğrulama gerekli",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    if not _csrf_gecerli(req, cerezden):
+        raise HTTPException(status_code=403, detail="İstek doğrulanamadı")
     try:
         from app.auth.jwt_core import parse_token
-        data = parse_token(creds.credentials)
+        data = parse_token(token)
     except ValueError as e:
         raise HTTPException(
             status_code=401,
@@ -95,14 +123,16 @@ def get_current_user(
     return data
 
 def get_current_user_optional(
+    req: Request,
     creds: Optional[HTTPAuthorizationCredentials] = Depends(_bearer),
 ):
-    """Token varsa çöz, yoksa None döner — public endpoint'ler için."""
-    if not creds:
+    """Token (veya oturum çerezi) varsa çöz, yoksa None döner — public endpoint'ler için."""
+    token, cerezden = _belirtec_al(req, creds)
+    if not token or not _csrf_gecerli(req, cerezden):
         return None
     try:
         from app.auth.jwt_core import parse_token
-        return parse_token(creds.credentials)
+        return parse_token(token)
     except ValueError:
         return None
 

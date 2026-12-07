@@ -8,30 +8,28 @@
  * SuperBI backend'i ile konuşan API istemcisini oluşturur.
  * Parametreler:
  * - baseUrl: Sunucu adresi (örn. "https://ornek.com"), yollara başta eklenir.
- * - getToken: Her istekte çağrılan fonksiyon; oturum token'ını döndürür (yoksa boş/null).
+ * Oturum, sunucunun ayarladığı httpOnly çerezle taşınır; istemci token'a erişmez. Çerez yalnız aynı site
+ * isteklerinde gönderilsin diye credentials "same-origin" kullanılır.
  * Dönüş: Her endpoint için bir fonksiyon içeren nesne. Her fonksiyon bir Promise döndürür; sunucu hata verirse Promise reddedilir.
- * Neden fabrika fonksiyonu: token her istekte taze okunsun diye, token değişince yeniden kurmaya gerek kalmasın.
  */
-export function createApiClient(baseUrl, getToken) {
+export function createApiClient(baseUrl) {
   /**
    * Ortak HTTP istek yardımcısı. Tüm endpoint fonksiyonları bunu kullanır.
    * Parametreler:
    * - method: "GET", "POST", "PUT" veya "DELETE".
    * - path: "/api/..." ile başlayan yol.
    * - body: JSON olarak gönderilecek veri; undefined ise gövde gönderilmez.
-   * - opts.noAuth: true ise Authorization başlığı eklenmez (giriş/kayıt gibi token gerektirmeyen istekler için).
    * Dönüş: Cevap JSON ise nesne, JSON değilse düz metin, cevap boşsa null.
    * Hata: HTTP durumu 2xx dışındaysa Error fırlatır; err.status HTTP kodunu, err.detail sunucunun detay mesajını taşır.
+   * Başlık X-SuperBI-Istemci: web sunucudaki CSRF kontrolü içindir; çerezle yapılan yazma isteklerinde zorunludur.
    */
-  async function request(method, path, body, opts = {}) {
-    const headers = { "Content-Type": "application/json" };
-    const token = getToken();
-    // Token varsa ve bu istek noAuth değilse Authorization başlığı eklenir. Giriş/kayıt isteklerinde token gönderilmez.
-    if (token && !opts.noAuth) headers["Authorization"] = `Bearer ${token}`;
+  async function request(method, path, body) {
+    const headers = { "Content-Type": "application/json", "X-SuperBI-Istemci": "web" };
 
     const res = await fetch(baseUrl + path, {
       method,
       headers,
+      credentials: "same-origin",
       // GET isteklerinde gövde yoktur; body undefined ise fetch'e undefined verilir ve gövde gönderilmez.
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
@@ -67,15 +65,17 @@ export function createApiClient(baseUrl, getToken) {
   return {
     // ---- auth ----
     register: (username, password) =>
-      request("POST", "/api/auth/register", { username, password }, { noAuth: true }),
+      request("POST", "/api/auth/register", { username, password }),
     /** Kayıt açık mı? Döner: { open: boolean }. Kimlik gerektirmez. */
     registrationStatus: () =>
-      request("GET", "/api/auth/registration", undefined, { noAuth: true }),
+      request("GET", "/api/auth/registration"),
     /**
-     * Kullanıcı girişi. Başarılıysa sunucu token döndürür (token sonraki isteklerde kullanılır).
+     * Kullanıcı girişi. Başarılıysa sunucu oturum çerezini yazar; token cevapta gelir ama arayüz onu saklamaz.
      */
     login: (username, password) =>
-      request("POST", "/api/auth/login", { username, password }, { noAuth: true }),
+      request("POST", "/api/auth/login", { username, password }),
+    logout: () => request("POST", "/api/auth/logout"),
+    me: () => request("GET", "/api/auth/me"),
 
     // ---- connections ----
     listConnections: () => request("GET", "/api/connections"),
@@ -133,7 +133,7 @@ export function createApiClient(baseUrl, getToken) {
     installDriver: (dbType) => request("POST", `/api/drivers/${encodeURIComponent(dbType)}/install`),
 
     // ---- query ----
-    previewSql: (body) => request("POST", "/api/query/preview", body, { noAuth: true }),
+    previewSql: (body) => request("POST", "/api/query/preview", body),
     /**
      * SQL sorgusunu çalıştırır. body: sorgu ve bağlantı bilgisi. Dönen cevapta sonuç ile birlikte cache_key gelir; bu anahtar commit için kullanılır.
      */
@@ -211,6 +211,6 @@ export function createApiClient(baseUrl, getToken) {
     deleteDataset: (id) => request("DELETE", `/api/datasets/${encodeURIComponent(id)}`),
 
     // ---- health ----
-    health: () => request("GET", "/api/health", undefined, { noAuth: true }),
+    health: () => request("GET", "/api/health"),
   };
 }

@@ -23,6 +23,7 @@ if ROOT not in sys.path:
 from fastapi import HTTPException  # noqa: E402
 from pydantic import ValidationError  # noqa: E402
 
+from fastapi import Response  # noqa: E402
 from app.api import auth  # noqa: E402
 from app.api import users  # noqa: E402
 
@@ -74,7 +75,7 @@ BODY = auth.UserRegister(username="yeniuser", password="guclu-sifre-1")
 def test_kayit_varsayilan_kapali_kullanici_varken_403():
     with _env(None):
         try:
-            auth.register(BODY, repo=_Repo(n=1))
+            auth.register(BODY, Response(), repo=_Repo(n=1))
         except HTTPException as e:
             assert e.status_code == 403
             return
@@ -84,7 +85,7 @@ def test_kayit_varsayilan_kapali_kullanici_varken_403():
 def test_kayit_false_iken_403():
     with _env("false"):
         try:
-            auth.register(BODY, repo=_Repo(n=1))
+            auth.register(BODY, Response(), repo=_Repo(n=1))
         except HTTPException as e:
             assert e.status_code == 403
             return
@@ -94,7 +95,7 @@ def test_kayit_false_iken_403():
 def test_ilk_kullanici_bootstrap_her_zaman_acik():
     with _env(None):
         repo = _Repo(n=0)
-        resp = auth.register(BODY, repo=repo)
+        resp = auth.register(BODY, Response(), repo=repo)
         assert resp.access_token
         assert len(repo.created) == 1
 
@@ -102,7 +103,7 @@ def test_ilk_kullanici_bootstrap_her_zaman_acik():
 def test_env_true_iken_kayit_acik():
     with _env("true"):
         repo = _Repo(n=3)
-        resp = auth.register(BODY, repo=repo)
+        resp = auth.register(BODY, Response(), repo=repo)
         assert resp.access_token
         assert len(repo.created) == 1
 

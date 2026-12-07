@@ -25,6 +25,7 @@ os.environ["DATALENS_ALLOW_REGISTER"] = "true"
 
 from fastapi import HTTPException  # noqa: E402
 
+from fastapi import Response  # noqa: E402
 from app.api import auth  # noqa: E402
 from app.auth.user_repository import UserRepository  # noqa: E402
 from app.db.sqlite_store import SQLiteStore  # noqa: E402
@@ -48,7 +49,7 @@ def test_yaris_penceresinde_ayni_ad_409_doner():
     # Yarış penceresini taklit et: sorgu adı boş görür, ama kayıt zaten vardır.
     repo.get_by_username = lambda username: None
     try:
-        auth.register(_body("ali_veli"), repo)
+        auth.register(_body("ali_veli"), Response(), repo)
     except HTTPException as e:
         assert e.status_code == 409, f"409 bekleniyordu, {e.status_code} geldi"
         return
@@ -66,7 +67,7 @@ def test_es_zamanli_ayni_ad_500_donmez():
     def istek():
         bariyer.wait()
         try:
-            auth.register(_body("yaris_kullanici"), repo)
+            auth.register(_body("yaris_kullanici"), Response(), repo)
             durum = "ok"
         except HTTPException as e:
             durum = e.status_code
