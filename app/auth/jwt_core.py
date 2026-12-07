@@ -32,6 +32,11 @@ _ALGORITHM = "HS256"
 _EXPIRE_MINUTES = int(os.environ.get("DATALENS_JWT_EXPIRE_MINUTES", "480"))  # 8 saat
 
 
+def token_suresi_saniye() -> int:
+    """Oturum süresi (saniye). Oturum çerezinin max_age değeri de bu süreyle aynı tutulur."""
+    return _EXPIRE_MINUTES * 60
+
+
 @dataclass
 class TokenData:
     """Token'dan çözülen kullanıcı bilgisi: kimlik (user_id), kullanıcı adı ve rol. Yetki kontrollerinde bu nesne kullanılır."""

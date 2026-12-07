@@ -20,10 +20,10 @@ const API_BASE = window.__SUPERBI_API_BASE__ || "";
 /**
  * Uygulamanın tüm durumunu (state) tuttuğu tek nesne.
  * Neden: Ekranlar arasında veri paylaşmak ve yenilemeden sonra neyin seçili olduğunu hatırlamak için. Değer değişince ilgili render fonksiyonu çağrılarak ekran güncellenir.
- * Oturum alanları (token, role, userId, username) tarayıcı yenilenince kaybolmasın diye localStorage'dan okunarak başlatılır.
+ * Oturum alanları (role, userId, username) tarayıcı yenilenince kaybolmasın diye localStorage'dan okunarak başlatılır.
+ * Oturum belirteci (token) burada tutulmaz: httpOnly çerezde, JS erişemez.
  */
 const state = {
-  token: localStorage.getItem("sb_token") || null,
   role: localStorage.getItem("sb_role") || null,
   userId: localStorage.getItem("sb_user_id") || null,
   username: localStorage.getItem("sb_username") || null,
@@ -66,8 +66,8 @@ const state = {
   _widgetColumnsCache: [],
 };
 
-// API istemcisi. Token her istekte state.token'dan okunsun diye bir fonksiyon olarak verilir; böylece giriş/çıkış sonrası istemciyi yeniden kurmaya gerek kalmaz.
-const api = createApiClient(API_BASE, () => state.token);
+// API istemcisi. Oturum httpOnly çerezle taşındığı için istemciye token verilmez.
+const api = createApiClient(API_BASE);
 
 /* ============================================================
  * Küçük yardımcılar
@@ -165,21 +165,20 @@ function handleApiError(e, fallback = "Bir hata oluştu") {
  * ==========================================================*/
 
 /**
- * Kullanıcının giriş yapıp yapmadığını söyler (token var mı). Token yalnız varlığına bakılarak kontrol edilir; süresi dolmuş olabilir, bu durum API'de 401 ile yakalanır.
+ * Kullanıcının giriş yapıp yapmadığını söyler (kayıtlı oturum bilgisi var mı). Oturum çerezi JS'ten okunamadığı için yalnız
+ * UI bilgisine bakılır; süresi dolmuş ya da çerez silinmişse bu durum API'de 401 ile yakalanır ve çıkış yapılır.
  */
-function isLoggedIn() { return !!state.token; }
+function isLoggedIn() { return !!state.username && !!state.role; }
 
 /**
  * Giriş/kayıt sonrası dönen oturum bilgisini hem state'e hem localStorage'a yazar; sayfa yenilenince oturum korunsun diye.
- * Parametreler: {access_token, role, user_id} sunucu cevabından gelen alanlar; username = giriş formundaki kullanıcı adı.
- * Güvenlik notu: token localStorage'da tutulduğu için sayfada çalışan herhangi bir XSS açığı bu token'ı okuyabilir.
+ * Parametreler: {role, user_id} sunucu cevabından gelen alanlar; username = giriş formundaki kullanıcı adı.
+ * Token burada saklanmaz; oturum çerezi sunucu tarafından yazılmıştır.
  */
-function saveAuth({ access_token, role, user_id }, username) {
-  state.token = access_token;
+function saveAuth({ role, user_id }, username) {
   state.role = role;
   state.userId = user_id;
   state.username = username;
-  localStorage.setItem("sb_token", access_token);
   localStorage.setItem("sb_role", role);
   localStorage.setItem("sb_user_id", user_id);
   localStorage.setItem("sb_username", username);
@@ -189,11 +188,11 @@ function saveAuth({ access_token, role, user_id }, username) {
  * Oturumu kapatır: state ve localStorage'daki tüm oturum bilgilerini siler, giriş ekranını gösterir.
  */
 function logout() {
-  state.token = null;
+  // Sunucudaki oturum çerezini sil; istek başarısız olsa bile yerel oturum temizlenir.
+  api.logout().catch(() => {});
   state.role = null;
   state.userId = null;
   state.username = null;
-  localStorage.removeItem("sb_token");
   localStorage.removeItem("sb_role");
   localStorage.removeItem("sb_user_id");
   localStorage.removeItem("sb_username");
@@ -3035,6 +3034,8 @@ function renderDriversTable(container) {
  * Uygulamanın başlangıç noktası. Sayfa (DOMContentLoaded) hazır olunca çağrılır: giriş ve menü olaylarını bağlar, tema uygular; kayıtlı oturum varsa uygulama kabuğunu, yoksa giriş ekranını gösterir.
  */
 function boot() {
+  // Eski sürümlerden kalan token kaydı: artık tutulmuyor, temizlenir.
+  localStorage.removeItem("sb_token");
   initAuthScreen();
   initNav();
   initTheme();
