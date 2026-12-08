@@ -12,9 +12,9 @@ from app.core.connector_registry import ConnectorRegistry
 from app.core.host_policy import HostPolicyError
 from app.core.sqlite_policy import SQLitePolicyError
 from app.core.repository import ConnectionMeta, ConnectionRepository
-from app.core.crypto import encrypt_password
+from app.core.crypto import decrypt_password, encrypt_password
 from app.deps import get_registry, get_repo, get_current_user, require_role, resolve_connection_engine, resolve_dataset_connection, get_conn_grant_repo
-from app.models.schemas import ConnectionParams, ConnectionResponse, ConnectionTest
+from app.models.schemas import ConnectionParams, ConnectionResponse, ConnectionTest, ConnectionUpdate
 
 router = APIRouter()
 
@@ -84,6 +84,80 @@ def create_connection(
     )
 
 
+@router.put("/{conn_id}", response_model=ConnectionResponse)
+def update_connection(
+    conn_id: str,
+    body:    ConnectionUpdate,
+    # Oluşturma ve silme gibi güncelleme de yalnız admin; ayrıca bağlantının sahibi olmalı (değilse 404).
+    current                       = Depends(require_role("admin")),
+    registry: ConnectorRegistry    = Depends(get_registry),
+    repo:     ConnectionRepository = Depends(get_repo),
+):
+    """
+    Mevcut bağlantının bilgilerini günceller. conn_id ve bağlantı tipi aynı kalır; böylece bu bağlantıya bağlı
+    veri setleri ve paneller bozulmaz. Gönderilmeyen alanlar korunur; parola boşsa mevcut parola kullanılır.
+    Yeni ayarlarla bağlantı test edilir; test başarısızsa hiçbir kayıt değişmez ve 400 döner.
+    """
+    try:
+        meta = repo.get_owned_or_raise(conn_id, current.user_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Bağlantı bulunamadı")
+
+    if body.db_type is not None and body.db_type != meta.db_type:
+        raise HTTPException(status_code=400, detail="Bağlantı tipi değiştirilemez")
+    if not registry.driver_installed(meta.db_type):
+        raise HTTPException(status_code=409, detail={
+            "msg":    f"{meta.db_type} driver kurulu değil",
+            "action": f"POST /api/drivers/{meta.db_type}/install",
+        })
+
+    host        = meta.host if body.host is None else body.host
+    port        = meta.port if body.port is None else body.port
+    database    = meta.database if body.database is None else body.database
+    user        = meta.user if body.user is None else body.user
+    schema_name = meta.schema_name if body.schema_name is None else body.schema_name
+    new_password = body.get_password()
+    # Parola alanı boşsa kayıtlı şifre çözülüp kullanılır; düz metin hiçbir yere kaydedilmez.
+    password = new_password if new_password else decrypt_password(meta.password_enc)
+
+    raw_params = {
+        "host":        host,
+        "port":        port,
+        "database":    database,
+        "user":        user,
+        "password":    password,
+        "schema_name": schema_name,
+    }
+
+    try:
+        registry.remove_engine(conn_id)
+        engine = registry.get_engine(conn_id, meta.db_type, raw_params)
+        ok, msg = registry.test_connection(engine)
+    except (HostPolicyError, SQLitePolicyError) as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logging.getLogger(__name__).warning("Bağlantı güncelleme hatası: %s", e)
+        raise HTTPException(status_code=400, detail="Bağlantı kurulamadı")
+
+    if not ok:
+        registry.remove_engine(conn_id)
+        raise HTTPException(status_code=400, detail=msg)
+
+    repo.save(ConnectionMeta(
+        conn_id=conn_id, owner_id=meta.owner_id,
+        db_type=meta.db_type, host=host or "", database=database,
+        port=port, user=user,
+        password_enc=encrypt_password(password),
+        schema_name=schema_name, name=meta.name,
+    ))
+
+    return ConnectionResponse(
+        conn_id=conn_id, db_type=meta.db_type,
+        host=host or "", database=database,
+        status="updated", message=msg,
+    )
+
+
 @router.get("/{conn_id}/test", response_model=ConnectionTest)
 def test_connection(
     conn_id: str,
@@ -124,6 +198,7 @@ def list_connections(
     rows = [
         {"conn_id": m.conn_id, "owner_id": m.owner_id, "db_type": m.db_type,
          "host": m.host, "database": m.database, "user": m.user,
+         "port": m.port, "schema_name": m.schema_name,
          "name": m.name, "created_at": m.created_at, "last_used_at": m.last_used_at}
         for m in repo.list_all(owner_id=owner)
     ]

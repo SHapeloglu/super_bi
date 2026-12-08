@@ -87,6 +87,8 @@ export function createApiClient(baseUrl) {
      * Yeni veritabanı bağlantısı oluşturur. params: bağlantı bilgileri (sunucu adı, veritabanı, kullanıcı vb.).
      */
     createConnection: (params) => request("POST", "/api/connections", params),
+    /** Mevcut bağlantıyı günceller (conn_id ve tip sabit). Gönderilmeyen alanlar korunur; parola boşsa eski parola kalır. */
+    updateConnection: (connId, params) => request("PUT", `/api/connections/${encodeURIComponent(connId)}`, params),
     /**
      * Verilen bağlantıya gerçekten bağlanıp bağlanamadığını dener.
      */
