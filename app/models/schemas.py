@@ -238,6 +238,25 @@ class ConnectionParams(BaseModel):
         return self.password.get_secret_value() if self.password else None
 
 
+class ConnectionUpdate(BaseModel):
+    """
+    Bağlantı güncelleme gövdesi. Gönderilmeyen (None) alan mevcut değerini korur; böylece arayüzde
+    olmayan şema adı gibi alanlar yanlışlıkla silinmez. Bağlantı tipi (db_type) değiştirilemez; yalnız
+    doğrulamak için gönderilebilir. Parola boş ya da yoksa mevcut parola korunur.
+    """
+    db_type:     Optional[str] = None
+    host:        Optional[str] = None
+    port:        Optional[int] = None
+    database:    Optional[str] = None
+    user:        Optional[str] = None
+    password:    Optional[SecretStr] = None
+    schema_name: Optional[str] = None
+
+    def get_password(self) -> Optional[str]:
+        """Yeni parolayı düz metin olarak döner (yalnız engine kurulurken kullanılır); yoksa None."""
+        return self.password.get_secret_value() if self.password else None
+
+
 class ConnectionResponse(BaseModel):
     """Bağlantı oluşturma/listeleme sonrası dönen özet bilgi. Şifre ve kullanıcı bilgisi içermez."""
     conn_id:  str

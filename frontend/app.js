@@ -347,10 +347,13 @@ async function renderConnectionsView(root) {
   root.appendChild(el("h2", {}, "Veritabanı Bağlantıları"));
 
   const formCard = el("div", { class: "card" });
+  // Düzenleme yalnız yönetici formunda açılır; listedeki "Düzenle" düğmesi bu işlevi çağırır.
+  let onEditConnection = null;
   if (!SuperBIRole.shouldShowConnectionForm(state.role)) {
     formCard.appendChild(el("p", { class: "muted" }, "Bağlantı ekleme yalnız yönetici içindir."));
   } else {
-    formCard.appendChild(el("h3", {}, "Yeni Bağlantı Ekle"));
+    const formTitle = el("h3", {}, "Yeni Bağlantı Ekle");
+    formCard.appendChild(formTitle);
 
     const dbTypeSel = el("select", { id: "conn-db-type" }, [
       el("option", { value: "sqlite" }, "SQLite"),
@@ -380,6 +383,39 @@ async function renderConnectionsView(root) {
     createBtn.style.marginTop = "12px";
     formCard.appendChild(createBtn);
 
+    const cancelEditBtn = el("button", { class: "btn", style: "margin-left:8px;margin-top:12px;display:none" }, "Vazgeç");
+    formCard.appendChild(cancelEditBtn);
+
+    // editingConnId doluysa form mevcut bağlantıyı günceller; boşsa yeni bağlantı oluşturur.
+    let editingConnId = null;
+    const setFormMode = (c) => {
+      if (c) {
+        editingConnId = c.conn_id;
+        formTitle.textContent = `Bağlantıyı Düzenle: ${c.conn_id}`;
+        dbTypeSel.value = c.db_type;
+        dbTypeSel.disabled = true;
+        hostInput.value = c.host || "";
+        portInput.value = c.port || "";
+        dbInput.value = c.database || "";
+        userInput.value = c.user || "";
+        passInput.value = "";
+        passInput.placeholder = "değiştirmek istemiyorsanız boş bırakın";
+        createBtn.textContent = "Kaydet";
+        cancelEditBtn.style.display = "";
+        formCard.scrollIntoView({ behavior: "smooth", block: "start" });
+      } else {
+        editingConnId = null;
+        formTitle.textContent = "Yeni Bağlantı Ekle";
+        dbTypeSel.disabled = false;
+        [hostInput, portInput, dbInput, userInput, passInput].forEach((i) => { i.value = ""; });
+        passInput.placeholder = "şifre (sqlite'ta boş bırakın)";
+        createBtn.textContent = "Bağlantı Oluştur";
+        cancelEditBtn.style.display = "none";
+      }
+    };
+    cancelEditBtn.addEventListener("click", () => setFormMode(null));
+    onEditConnection = setFormMode;
+
     createBtn.addEventListener("click", () =>
       withBusy(createBtn, async () => {
         try {
@@ -392,11 +428,17 @@ async function renderConnectionsView(root) {
             password: passInput.value || null,
           };
           if (!payload.database) { toast("Veritabanı / dosya yolu zorunlu", "error"); return; }
-          const res = await api.createConnection(payload);
-          toast(`Bağlantı oluşturuldu: ${res.conn_id}`, "success");
+          if (editingConnId) {
+            // Boş parola ve boş kullanıcı (null) sunucuda "değiştirme" anlamına gelir; mevcut değer korunur.
+            await api.updateConnection(editingConnId, payload);
+            toast(`Bağlantı güncellendi: ${editingConnId}`, "success");
+          } else {
+            const res = await api.createConnection(payload);
+            toast(`Bağlantı oluşturuldu: ${res.conn_id}`, "success");
+          }
           await refreshConnections();
           renderView("connections");
-        } catch (e) { handleApiError(e, "Bağlantı oluşturulamadı"); }
+        } catch (e) { handleApiError(e, editingConnId ? "Bağlantı güncellenemedi" : "Bağlantı oluşturulamadı"); }
       })
     );
 
@@ -411,7 +453,7 @@ async function renderConnectionsView(root) {
 
   try {
     await refreshConnections();
-    renderConnectionsList(listBody);
+    renderConnectionsList(listBody, onEditConnection);
   } catch (e) {
     handleApiError(e, "Bağlantılar alınamadı");
     listBody.innerHTML = "";
@@ -440,7 +482,7 @@ function fetchColumns(connId, table, schema) {
  * state.connections listesini tablo olarak çizer: her satır için 'Test Et' (bağlantıyı dener), 'Analiz Et' (şemayı tarar), 'Sonuçlar' (son analizi gösterir) ve 'Sil' düğmeleri olur.
  * Tablo boşsa 'Henüz bağlantı yok' mesajı gösterilir. Liste altında analiz sonuçları için boş bir panel (#analysis-results-panel) eklenir.
  */
-function renderConnectionsList(container) {
+function renderConnectionsList(container, onEdit = null) {
   container.innerHTML = "";
   if (!state.connections.length) {
     container.appendChild(el("div", { class: "empty-state" }, "Henüz bağlantı yok."));
@@ -460,6 +502,8 @@ function renderConnectionsList(container) {
     const resultsBtn = el("button", { class: "btn btn-sm" }, "Sonuçlar");
     const delBtn = el("button", { class: "btn btn-sm btn-danger" }, "Sil");
     const statusSpan = el("span", { class: "badge" }, "");
+    const editBtn = el("button", { class: "btn btn-sm" }, "Düzenle");
+    if (onEdit) editBtn.addEventListener("click", () => onEdit(c));
 
     testBtn.addEventListener("click", () =>
       withBusy(testBtn, async () => {
@@ -503,7 +547,7 @@ function renderConnectionsList(container) {
         await api.deleteConnection(c.conn_id);
         toast("Bağlantı silindi", "success");
         await refreshConnections();
-        renderConnectionsList(container);
+        renderConnectionsList(container, onEdit);
       } catch (e) { handleApiError(e, "Silinemedi"); }
     });
 
@@ -513,7 +557,11 @@ function renderConnectionsList(container) {
       el("td", {}, c.host || "-"),
       el("td", {}, c.database),
       el("td", {}, fmtDate(c.created_at)),
-      el("td", { class: "row" }, [testBtn, statusSpan, analyzeBtn, resultsBtn, delBtn]),
+      el("td", { class: "row" }, [
+        testBtn, statusSpan, analyzeBtn, resultsBtn,
+        ...(onEdit ? [editBtn] : []),
+        delBtn,
+      ]),
     ]));
   }
   table.appendChild(tbody);
