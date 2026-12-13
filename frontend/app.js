@@ -1785,7 +1785,7 @@ function renderDashList(container) {
   table.appendChild(el("thead", {}, el("tr", {}, ["Ad", "Güncellenme", ""].map((h) => el("th", {}, h)))));
   const tbody = el("tbody");
   for (const d of state.dashboards) {
-    const openBtn = el("button", { class: "btn btn-sm" }, "Aç");
+    const openBtn = el("button", { class: "btn btn-sm" }, "Düzenle");
     const viewBtn = el("button", { class: "btn btn-sm" }, "Görüntüle");
     const delBtn = el("button", { class: "btn btn-sm btn-danger" }, "Sil");
     openBtn.addEventListener("click", () => openDashboard(d.dashboard_id, false, openBtn));
