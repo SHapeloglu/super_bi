@@ -311,3 +311,8 @@ pre.sql-preview {
 .dash-view-mode .dash-body { justify-content: center; }
 /* Gösterim modunda araç çubuğu (ad, zoom, şablon, geri al, kaydet, mod ve kapat) gizlenir; dashboard yalnızca izlenir. */
 .dash-view-mode .dash-toolbar { display: none; }
+
+/* Grafik detay penceresi (drill-to-detail): tıklanan etiketin ham satırları. Üst katman; Esc ile kapanır. */
+.drill-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center; z-index: 200; }
+.drill-panel { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; max-width: 90vw; max-height: 80vh; overflow: auto; min-width: 320px; }
+.drill-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
