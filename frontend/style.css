@@ -281,3 +281,11 @@ pre.sql-preview {
 .dash-widget .export-btn:hover { color: var(--accent); }
 /* Aynı seçici (213. satır) ikinci kez tanımlanıyor; sadece boşluk ekler. Yeni kural eklemeden önce 213'e bakın. */
 .dash-widget-head { gap: 4px; }
+
+/* Gösterim modu (sade izleme): düzenleme öğeleri gizlenir, widget'lar yalnızca okunur. */
+.dash-view-mode .edit-only,
+.dash-view-mode .widget-palette,
+.dash-view-mode .del-btn,
+.dash-view-mode .dash-widget-resize { display: none !important; }
+.dash-view-mode .dash-widget { cursor: default; }
+.dash-view-mode .dash-body { justify-content: center; }
