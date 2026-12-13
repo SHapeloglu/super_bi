@@ -43,6 +43,8 @@ def list_tables(
     Okuma hatasında 502 döner.
     """
     engine, _meta = engine_meta
+    # Şema verilmezse bağlantının kayıtlı şeması kullanılır (örn. Postgres'te 'public' yerine 'monitor').
+    schema = schema or _meta.schema_name or None
     try:
         insp = inspect(engine)
         return {"tables": insp.get_table_names(schema=schema)}
@@ -59,6 +61,7 @@ def list_columns(
 ):
     """Bir tablonun kolonlarını döner (ad, tip, boş bırakılabilir mi). Tablo yoksa 404, okuma hatasında 502 döner."""
     engine, _meta = engine_meta
+    schema = schema or _meta.schema_name or None
     try:
         insp = inspect(engine)
         # Tablo gerçekten var mı diye kontrol edilir; yoksa 404. Yalnız var olan tablo adları sorguya girer.
