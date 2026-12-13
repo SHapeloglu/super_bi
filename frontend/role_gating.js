@@ -28,5 +28,18 @@
     return datasets.filter((d) => d && d.owner_id === userId);
   }
 
-  return { shouldShowConnectionForm, writableDatasets };
+  /** Kullanıcı yönetimi ekranı (ve menüsü) yalnız admin'e gösterilir. */
+  function canManageUsers(role) {
+    return role === "admin";
+  }
+
+  /**
+   * Veri seti ve pano oluşturma/düzenleme/silme yalnız admin ve editor'a açıktır (sunucu da aynısını zorlar).
+   * viewer yalnız görür ve çalıştırır.
+   */
+  function canEditContent(role) {
+    return role === "admin" || role === "editor";
+  }
+
+  return { shouldShowConnectionForm, writableDatasets, canManageUsers, canEditContent };
 });

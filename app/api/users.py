@@ -1,6 +1,7 @@
 """
-/api/users — kullanıcı oluşturma (yalnız admin). Faz 0.3: açık kayıt kapalıyken
-yeni kullanıcıyı admin ekler. Rol yalnız 'admin' ya da 'viewer' olabilir.
+/api/users — kullanıcı yönetimi (yalnız admin): listele, oluştur, rol değiştir, parola sıfırla.
+Roller: admin (her şey + kullanıcı yönetimi), editor (veri seti/pano oluşturur ve düzenler),
+viewer (yalnız görür ve çalıştırır). Rol her istekte veritabanından okunur (deps.get_current_user).
 """
 from typing import Literal
 
@@ -14,11 +15,41 @@ from app.deps import get_user_repo, require_role, get_current_user, get_attr_rep
 
 router = APIRouter()
 
+RoleName = Literal["admin", "editor", "viewer"]
+
 
 class UserCreate(BaseModel):
     username: str = Field(min_length=3, max_length=64)
     password: str = Field(min_length=8, max_length=256)
-    role: Literal["admin", "viewer"] = "viewer"
+    role: RoleName = "viewer"
+
+
+class UserRoleIn(BaseModel):
+    role: RoleName
+
+
+class PasswordResetIn(BaseModel):
+    password: str = Field(min_length=8, max_length=256)
+
+
+def _user_out(u) -> dict:
+    # Parola hash'i asla istemciye dönmez.
+    return {
+        "user_id": u.user_id,
+        "username": u.username,
+        "role": u.role,
+        "created_at": u.created_at,
+        "last_login": u.last_login,
+    }
+
+
+@router.get("")
+def list_users(
+    current = Depends(require_role("admin")),
+    repo: UserRepository = Depends(get_user_repo),
+):
+    """Tüm kullanıcıları listeler (yalnız admin)."""
+    return [_user_out(u) for u in repo.list_all()]
 
 
 @router.post("", status_code=201)
@@ -34,6 +65,42 @@ def create_user(
     except ValueError as e:
         raise HTTPException(status_code=409, detail=str(e))
     return {"user_id": user.user_id, "username": user.username, "role": user.role}
+
+
+@router.patch("/{user_id}")
+def update_user_role(
+    user_id: str,
+    body: UserRoleIn,
+    current = Depends(require_role("admin")),
+    repo: UserRepository = Depends(get_user_repo),
+):
+    """Kullanıcının rolünü değiştirir (yalnız admin).
+
+    Kendi rolünü değiştiremez (kilitlenmeyi önler). Sistemdeki son admin düşürülemez.
+    """
+    target = repo.get_by_id(user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı")
+    if user_id == current.user_id:
+        raise HTTPException(status_code=400, detail="Kendi rolünüzü değiştiremezsiniz")
+    if target.role == "admin" and body.role != "admin" and repo.count_admins() <= 1:
+        raise HTTPException(status_code=409, detail="Son yönetici rolü düşürülemez")
+    repo.update_role(user_id, body.role)
+    return {"user_id": user_id, "role": body.role, "msg": "Rol güncellendi"}
+
+
+@router.post("/{user_id}/password")
+def reset_user_password(
+    user_id: str,
+    body: PasswordResetIn,
+    current = Depends(require_role("admin")),
+    repo: UserRepository = Depends(get_user_repo),
+):
+    """Kullanıcının parolasını admin tarafından sıfırlar (yalnız admin). Yeni parola hash'lenerek yazılır."""
+    if repo.get_by_id(user_id) is None:
+        raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı")
+    repo.set_password(user_id, body.password)
+    return {"user_id": user_id, "msg": "Parola sıfırlandı"}
 
 
 class AttributeIn(BaseModel):

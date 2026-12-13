@@ -77,6 +77,19 @@ export function createApiClient(baseUrl) {
     logout: () => request("POST", "/api/auth/logout"),
     me: () => request("GET", "/api/auth/me"),
 
+    // ---- users (yalnız admin) ----
+    /** Tüm kullanıcılar: user_id, username, role, created_at, last_login. Parola bilgisi dönmez. */
+    listUsers: () => request("GET", "/api/users"),
+    /** Yeni kullanıcı. role: "admin" | "editor" | "viewer". Ad alınmışsa 409 döner. */
+    createUser: (username, password, role) =>
+      request("POST", "/api/users", { username, password, role }),
+    /** Kullanıcının rolünü değiştirir. Kendi rolü ve son admin için sunucu reddeder (400/409). */
+    updateUserRole: (userId, role) =>
+      request("PATCH", `/api/users/${encodeURIComponent(userId)}`, { role }),
+    /** Kullanıcının parolasını admin olarak sıfırlar. */
+    resetUserPassword: (userId, password) =>
+      request("POST", `/api/users/${encodeURIComponent(userId)}/password`, { password }),
+
     // ---- connections ----
     listConnections: () => request("GET", "/api/connections"),
     // Alıcı için: kendisine 'use' ile paylaşılan bağlantılar ve izinli tabloları.

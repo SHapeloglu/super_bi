@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from typing import Optional
 
 from app.core.repository import Dashboard, DashboardObj, DashboardRepository
-from app.deps import get_dash_repo, get_current_user, get_share_repo
+from app.deps import get_dash_repo, get_current_user, require_role, get_share_repo
 from app.core.sharing import ShareRepository, effective_permission, allows
 
 router = APIRouter()
@@ -52,7 +52,7 @@ class DashboardIn(BaseModel):
 @router.post("", status_code=201)
 def create_dashboard(
     body: DashboardIn,
-    current = Depends(get_current_user),
+    current = Depends(require_role("admin", "editor")),
     repo: DashboardRepository = Depends(get_dash_repo),
 ):
     """
@@ -75,7 +75,7 @@ def create_dashboard(
 def update_dashboard(
     dashboard_id: str,
     body: DashboardIn,
-    current = Depends(get_current_user),
+    current = Depends(require_role("admin", "editor")),
     repo: DashboardRepository = Depends(get_dash_repo),
     shares: ShareRepository = Depends(get_share_repo),
 ):
@@ -149,7 +149,7 @@ def get_dashboard(
 @router.delete("/{dashboard_id}")
 def delete_dashboard(
     dashboard_id: str,
-    current = Depends(get_current_user),
+    current = Depends(require_role("admin", "editor")),
     repo: DashboardRepository = Depends(get_dash_repo),
     shares: ShareRepository = Depends(get_share_repo),
 ):
