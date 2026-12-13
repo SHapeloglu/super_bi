@@ -353,7 +353,15 @@ function renderView(name) {
  */
 function initNav() {
   qsa(".nav-btn").forEach((btn) => {
-    btn.addEventListener("click", () => renderView(btn.dataset.view));
+    btn.addEventListener("click", () => {
+      // Gösterim modundan menüyle çıkılır: dashboard kapanır ve adres temizlenir (gösterim ekranında Kapat düğmesi yok).
+      if (state.dashViewMode) {
+        state.currentDashboard = null;
+        state.dashViewMode = false;
+        clearDashboardHash();
+      }
+      renderView(btn.dataset.view);
+    });
   });
 }
 
@@ -1710,6 +1718,11 @@ function updateUndoRedoButtons() {
  * Parametre: root = ekranın ekleneceği kapsayıcı.
  */
 async function renderDashboardsView(root) {
+  // Gösterim modunda yalnızca dashboard gösterilir; liste ve başlık çizilmez.
+  if (state.currentDashboard && state.dashViewMode) {
+    renderDashboardEditor(root);
+    return;
+  }
   root.appendChild(el("h2", {}, "Dashboard'lar"));
 
   if (!state.connections.length) {
@@ -1889,24 +1902,13 @@ function renderDashboardEditor(root) {
     renderView("dashboards");
   });
 
-  // Gösterim bağlantısını panoya kopyalar (yalnızca gösterim modunda ve kayıtlı dashboard'da görünür).
-  const linkBtn = el("button", { class: "btn view-only" }, "Bağlantıyı kopyala");
-  linkBtn.addEventListener("click", async () => {
-    if (!dash.dashboard_id) { toast("Önce dashboard'u kaydedin", "error"); return; }
-    try {
-      await navigator.clipboard.writeText(location.href);
-      toast("Bağlantı kopyalandı", "success");
-    } catch {
-      toast("Kopyalanamadı; adres çubuğundaki bağlantıyı kullanın", "error");
-    }
-  });
 
   card.appendChild(el("div", { class: "dash-toolbar" }, [
     el("div", { class: "edit-only" }, [el("label", {}, "Ad"), nameInput]),
     el("div", {}, [el("label", {}, "Zoom"), el("div", { class: "row" }, [zoomInput, zoomLabel])]),
     el("div", { class: "edit-only" }, [el("label", {}, "Şablon"), templateSelect]),
     undoBtn, redoBtn,
-    saveBtn, modeBtn, linkBtn, closeBtn,
+    saveBtn, modeBtn, closeBtn,
   ]));
 
   // --- Gövde: palet + canvas ---
