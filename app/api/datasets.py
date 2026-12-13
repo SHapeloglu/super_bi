@@ -18,7 +18,7 @@ from types import SimpleNamespace
 from pydantic import Field
 
 from app.core.repository import Dataset, DatasetRepository, ConnectionRepository
-from app.deps import get_dataset_repo, get_repo, get_current_user, get_share_repo, get_registry, get_executor, resolve_connection_engine, resolve_dataset_connection, get_rls_repo, get_attr_repo, get_conn_grant_repo
+from app.deps import get_dataset_repo, get_repo, get_current_user, require_role, get_share_repo, get_registry, get_executor, resolve_connection_engine, resolve_dataset_connection, get_rls_repo, get_attr_repo, get_conn_grant_repo
 from app.core.conn_share import ConnectionShareRepository
 from app.core.rls import RuleRepository, AttributeRepository, build_rls_filters, RLSError
 from app.core.connector_registry import quote_identifier
@@ -104,7 +104,7 @@ def _check_conn_access(conn_id: str, tables: set[tuple[str, str]], identity, con
 @router.post("", status_code=201)
 def create_dataset(
     body: DatasetIn,
-    current    = Depends(get_current_user),
+    current    = Depends(require_role("admin", "editor")),
     repo:      DatasetRepository   = Depends(get_dataset_repo),
     conn_repo: ConnectionRepository = Depends(get_repo),
     conn_grants: ConnectionShareRepository = Depends(get_conn_grant_repo),
@@ -134,7 +134,7 @@ def create_dataset(
 def update_dataset(
     dataset_id: str,
     body: DatasetIn,
-    current    = Depends(get_current_user),
+    current    = Depends(require_role("admin", "editor")),
     repo:      DatasetRepository   = Depends(get_dataset_repo),
     conn_repo: ConnectionRepository = Depends(get_repo),
     shares:    ShareRepository     = Depends(get_share_repo),
@@ -237,7 +237,7 @@ def get_dataset(
 @router.delete("/{dataset_id}")
 def delete_dataset(
     dataset_id: str,
-    current = Depends(get_current_user),
+    current = Depends(require_role("admin", "editor")),
     repo: DatasetRepository = Depends(get_dataset_repo),
     shares: ShareRepository = Depends(get_share_repo),
     rls_repo: RuleRepository = Depends(get_rls_repo),

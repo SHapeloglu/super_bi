@@ -55,6 +55,8 @@
         <button class="nav-btn" data-view="history">Geçmiş</button>
         <button class="nav-btn" data-view="dashboards">Dashboard'lar</button>
         <button class="nav-btn" data-view="drivers">Sürücüler</button>
+        <!-- Yalnız admin'e gösterilir; görünürlük showAppShell içinde role_gating ile ayarlanır. -->
+        <button class="nav-btn admin-only" data-view="users" style="display:none">Kullanıcılar</button>
       </nav>
       <div class="user-box">
         <span id="user-label" class="muted small"></span>

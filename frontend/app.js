@@ -214,6 +214,8 @@ function showAppShell() {
   qs("#auth-screen").style.display = "none";
   qs("#app-shell").style.display = "flex";
   qs("#user-label").textContent = `${state.username || "?"} (${state.role || "?"})`;
+  // Kullanıcı yönetimi menüsü yalnız admin'e görünür (sunucu zaten 403 ile zorlar).
+  qsa(".admin-only").forEach((b) => { b.style.display = SuperBIRole.canManageUsers(state.role) ? "" : "none"; });
   // Gösterim bağlantısıyla (#gosterim/<id>) açıldıysa doğrudan o dashboard'u sade izleme modunda aç.
   const hashId = dashboardIdFromHash();
   if (hashId) {
@@ -328,6 +330,7 @@ const VIEW_RENDERERS = {
   history: renderHistoryView,
   dashboards: renderDashboardsView,
   drivers: renderDriversView,
+  users: renderUsersView,
 };
 
 /**
@@ -355,6 +358,130 @@ function initNav() {
   qsa(".nav-btn").forEach((btn) => {
     btn.addEventListener("click", () => renderView(btn.dataset.view));
   });
+}
+
+/* ============================================================
+ * 8) Kullanıcılar (yalnız admin)
+ * ==========================================================*/
+
+const USER_ROLE_LABELS = {
+  admin: "Yönetici (admin)",
+  editor: "Editör",
+  viewer: "Görüntüleyici (viewer)",
+};
+
+/** Rol seçim kutusu. selected: başlangıçta seçili rol. */
+function roleSelect(selected) {
+  const sel = el("select", {}, Object.entries(USER_ROLE_LABELS).map(([value, label]) => el("option", { value }, label)));
+  sel.value = selected;
+  return sel;
+}
+
+/**
+ * 'Kullanıcılar' ekranını kurar: yeni kullanıcı formu ve mevcut kullanıcıların tablosu (rol değiştirme, parola sıfırlama).
+ * Admin olmayan biri bu ekranı açarsa yalnız bilgi metni görür. Asıl yetki kontrolü sunucudadır (/api/users, yalnız admin).
+ */
+async function renderUsersView(root) {
+  root.appendChild(el("h2", {}, "Kullanıcılar"));
+  if (!SuperBIRole.canManageUsers(state.role)) {
+    root.appendChild(el("p", { class: "muted" }, "Kullanıcı yönetimi yalnız yönetici içindir."));
+    return;
+  }
+  root.appendChild(el("p", { class: "muted" },
+    "Yönetici: her şey ve kullanıcı yönetimi. Editör: veri seti ve pano oluşturur ve düzenler. Görüntüleyici: yalnız görür ve çalıştırır."
+  ));
+
+  const formCard = el("div", { class: "card" });
+  const nameInput = el("input", { type: "text", placeholder: "Kullanıcı adı (en az 3 karakter)", maxlength: "64" });
+  const passInput = el("input", { type: "password", placeholder: "Geçici parola (en az 8 karakter)", maxlength: "256", autocomplete: "new-password" });
+  const newRoleSel = roleSelect("viewer");
+  const createBtn = el("button", { class: "btn" }, "Kullanıcı Ekle");
+  formCard.appendChild(el("h3", {}, "Yeni Kullanıcı"));
+  formCard.appendChild(el("div", {}, [nameInput, " ", passInput, " ", newRoleSel, " ", createBtn]));
+  root.appendChild(formCard);
+
+  const listCard = el("div", { class: "card" });
+  const listBody = el("div", {}, el("p", { class: "muted" }, "Yükleniyor…"));
+  listCard.appendChild(listBody);
+  root.appendChild(listCard);
+
+  async function loadUsers() {
+    try {
+      const users = await api.listUsers();
+      renderUsersTable(listBody, users, loadUsers);
+    } catch (e) {
+      handleApiError(e, "Kullanıcılar alınamadı");
+    }
+  }
+
+  createBtn.addEventListener("click", () => withBusy(createBtn, async () => {
+    const username = nameInput.value.trim();
+    const password = passInput.value;
+    if (username.length < 3) { toast("Kullanıcı adı en az 3 karakter olmalı", "error"); return; }
+    if (password.length < 8) { toast("Parola en az 8 karakter olmalı", "error"); return; }
+    try {
+      await api.createUser(username, password, newRoleSel.value);
+      toast(`${username} oluşturuldu`, "success");
+      nameInput.value = "";
+      passInput.value = "";
+      await loadUsers();
+    } catch (e) {
+      handleApiError(e, "Kullanıcı oluşturulamadı");
+    }
+  }));
+
+  await loadUsers();
+}
+
+/**
+ * Kullanıcı tablosunu çizer. Rol seçimi değişince sunucuya yazılır; sunucu reddederse eski rol geri yüklenir.
+ * Kendi satırında rol değiştirme kapalıdır (sunucu da reddeder). Parola sıfırlama her satırda ayrı bir alandan yapılır.
+ * reload: rol ya da parola değişikliğinden sonra listeyi yeniden çeken fonksiyon.
+ */
+function renderUsersTable(container, users, reload) {
+  container.innerHTML = "";
+  const table = el("table");
+  table.appendChild(el("thead", {}, el("tr", {}, ["Kullanıcı", "Rol", "Son giriş", "Parola sıfırla"].map((h) => el("th", {}, h)))));
+  const tbody = el("tbody");
+  for (const u of users) {
+    const isSelf = u.user_id === state.userId;
+
+    const roleCtl = roleSelect(u.role);
+    roleCtl.disabled = isSelf;
+    if (isSelf) roleCtl.title = "Kendi rolünüzü değiştiremezsiniz";
+    roleCtl.addEventListener("change", async () => {
+      try {
+        await api.updateUserRole(u.user_id, roleCtl.value);
+        toast(`${u.username}: rol ${USER_ROLE_LABELS[roleCtl.value]} olarak güncellendi`, "success");
+        await reload();
+      } catch (e) {
+        handleApiError(e, "Rol değiştirilemedi");
+        roleCtl.value = u.role;
+      }
+    });
+
+    const pwInput = el("input", { type: "password", placeholder: "Yeni parola", maxlength: "256", autocomplete: "new-password" });
+    const pwBtn = el("button", { class: "btn btn-sm btn-ghost" }, "Sıfırla");
+    pwBtn.addEventListener("click", () => withBusy(pwBtn, async () => {
+      if (pwInput.value.length < 8) { toast("Parola en az 8 karakter olmalı", "error"); return; }
+      try {
+        await api.resetUserPassword(u.user_id, pwInput.value);
+        pwInput.value = "";
+        toast(`${u.username}: parola sıfırlandı`, "success");
+      } catch (e) {
+        handleApiError(e, "Parola sıfırlanamadı");
+      }
+    }));
+
+    tbody.appendChild(el("tr", {}, [
+      el("td", {}, u.username + (isSelf ? " (siz)" : "")),
+      el("td", {}, roleCtl),
+      el("td", {}, u.last_login ? u.last_login.replace("T", " ") : "—"),
+      el("td", {}, [pwInput, " ", pwBtn]),
+    ]));
+  }
+  table.appendChild(tbody);
+  container.appendChild(table);
 }
 
 /* ============================================================

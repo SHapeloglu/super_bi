@@ -2,7 +2,7 @@
  * role_gating.js birim testi (viewer yetki gizleme yardımcıları). Çalıştırma: node tests/frontend/role_gating.test.js
  */
 const assert = require("node:assert/strict");
-const { shouldShowConnectionForm, writableDatasets } = require("../../frontend/role_gating.js");
+const { shouldShowConnectionForm, writableDatasets, canManageUsers, canEditContent } = require("../../frontend/role_gating.js");
 
 let passed = 0;
 function check(name, actual, expected) {
@@ -40,5 +40,16 @@ check("userId yoksa boş", writableDatasets(list, "admin", undefined), []);
 // Girdi koruması
 check("liste yoksa boş", writableDatasets(null, "viewer", "u1"), []);
 check("boş liste", writableDatasets([], "viewer", "u1"), []);
+
+// Kullanıcı yönetimi yalnız admin
+check("admin kullanıcı yönetimini görür", canManageUsers("admin"), true);
+check("editor kullanıcı yönetimini görmez", canManageUsers("editor"), false);
+check("viewer kullanıcı yönetimini görmez", canManageUsers("viewer"), false);
+
+// İçerik (veri seti / pano) düzenleme: admin ve editor
+check("admin içerik düzenler", canEditContent("admin"), true);
+check("editor içerik düzenler", canEditContent("editor"), true);
+check("viewer içerik düzenleyemez", canEditContent("viewer"), false);
+check("rol yok içerik düzenleyemez", canEditContent(null), false);
 
 console.log(`role_gating.test.js: ${passed} kontrol geçti`);

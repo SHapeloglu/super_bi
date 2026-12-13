@@ -25,6 +25,10 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+# Geçerli roller. admin: her şey ve kullanıcı yönetimi; editor: veri seti/dashboard oluşturup düzenler;
+# viewer: yalnız kendisine paylaşılan kaynakları görür ve çalıştırır.
+ROLES = ("admin", "editor", "viewer")
+
 # scrypt ayarları: N (2^14) CPU ve bellek maliyetini belirler. Daha büyük değer daha güvenli ama daha yavaştır.
 # DİKKAT: Bu değerler hash içinde saklanmaz; değiştirilirse mevcut hash'ler doğrulanamaz hale gelir.
 _SCRYPT_N = 2 ** 14
@@ -90,6 +94,8 @@ class UserRepository:
         role verilmişse o rol aynen kullanılır. Dönüş değeri veritabanından tekrar okunan User nesnesidir.
         """
         # DİKKAT: Kullanıcı adı büyük/küçük harfe duyarlıdır ('Ali' ve 'ali' ayrı kullanıcı olur); tablodaki UNIQUE kısıtı da böyle çalışır.
+        if role is not None and role not in ROLES:
+            raise ValueError(f"Geçersiz rol: {role}")
         if self.get_by_username(username) is not None:
             raise ValueError(f"Kullanıcı adı zaten alınmış: {username}")
 
@@ -156,6 +162,29 @@ class UserRepository:
     def count(self) -> int:
         """Sistemdeki toplam kullanıcı sayısını döner."""
         return self._s.table_row_count("users")
+
+    def list_all(self) -> list[User]:
+        """Tüm kullanıcıları oluşturulma sırasına göre döner (yönetim ekranı için)."""
+        rows = self._s.fetchall("SELECT * FROM users ORDER BY created_at, username")
+        return [self._row_to_user(r) for r in rows]
+
+    def count_admins(self) -> int:
+        """Rolü 'admin' olan kullanıcı sayısını döner. Son yöneticinin düşürülmesini engellemek için kullanılır."""
+        row = self._s.fetchone("SELECT COUNT(*) AS n FROM users WHERE role='admin'")
+        return int(row["n"])
+
+    def update_role(self, user_id: str, role: str) -> None:
+        """Kullanıcının rolünü değiştirir. Rol ROLES içinde değilse ValueError fırlatır."""
+        if role not in ROLES:
+            raise ValueError(f"Geçersiz rol: {role}")
+        self._s.execute("UPDATE users SET role=? WHERE user_id=?", (role, user_id))
+
+    def set_password(self, user_id: str, password: str) -> None:
+        """Kullanıcının parolasını yeni değerle hash'leyip günceller. Düz parola veritabanına yazılmaz."""
+        self._s.execute(
+            "UPDATE users SET password_hash=? WHERE user_id=?",
+            (_hash_password(password), user_id),
+        )
 
     @staticmethod
     def _row_to_user(row) -> User:
