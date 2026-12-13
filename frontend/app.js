@@ -1715,16 +1715,20 @@ function renderDashList(container) {
   const tbody = el("tbody");
   for (const d of state.dashboards) {
     const openBtn = el("button", { class: "btn btn-sm" }, "Aç");
+    const viewBtn = el("button", { class: "btn btn-sm" }, "Görüntüle");
     const delBtn = el("button", { class: "btn btn-sm btn-danger" }, "Sil");
-    openBtn.addEventListener("click", () => withBusy(openBtn, async () => {
+    const openDash = (viewMode, btn) => withBusy(btn, async () => {
       try {
         state.currentDashboard = await api.getDashboard(d.dashboard_id);
+        state.dashViewMode = viewMode;
         state.selectedWidgetId = null;
         state.dashHistory = [];
         state.dashHistoryIndex = -1;
         renderView("dashboards");
       } catch (e) { handleApiError(e, "Açılamadı"); }
-    }));
+    });
+    openBtn.addEventListener("click", () => openDash(false, openBtn));
+    viewBtn.addEventListener("click", () => openDash(true, viewBtn));
     delBtn.addEventListener("click", async () => {
       if (!confirm(`"${d.name}" silinsin mi?`)) return;
       try {
@@ -1737,7 +1741,7 @@ function renderDashList(container) {
     tbody.appendChild(el("tr", {}, [
       el("td", {}, d.name),
       el("td", {}, fmtDate(d.updated_at)),
-      el("td", { class: "row" }, [openBtn, delBtn]),
+      el("td", { class: "row" }, [openBtn, viewBtn, delBtn]),
     ]));
   }
   table.appendChild(tbody);
@@ -1752,7 +1756,8 @@ function renderDashList(container) {
  */
 function renderDashboardEditor(root) {
   const dash = state.currentDashboard;
-  const card = el("div", { class: "card" });
+  // Gösterim modunda (sade izleme) düzenleme öğeleri gizlenir; mod state.dashViewMode ile tutulur.
+  const card = el("div", { class: `card${state.dashViewMode ? " dash-view-mode" : ""}` });
 
   // --- Araç çubuğu ---
   const nameInput = el("input", { value: dash.name, style: "width:220px" });
@@ -1768,13 +1773,13 @@ function renderDashboardEditor(root) {
 
   // Undo / Redo butonları
   const undoBtn = el("button", {
-    class: "btn btn-sm",
+    class: "btn btn-sm edit-only",
     id: "dash-undo-btn",
     title: "Geri Al (Ctrl+Z)",
     disabled: SuperBIHistory.canUndo(state.dashHistoryIndex) ? null : "disabled",
   }, "↩ Geri Al");
   const redoBtn = el("button", {
-    class: "btn btn-sm",
+    class: "btn btn-sm edit-only",
     id: "dash-redo-btn",
     title: "İleri Al (Ctrl+Y)",
     disabled: SuperBIHistory.canRedo(state.dashHistory, state.dashHistoryIndex) ? null : "disabled",
@@ -1799,7 +1804,7 @@ function renderDashboardEditor(root) {
     templateSelect.value = "";
   });
 
-  const saveBtn = el("button", { class: "btn btn-primary" }, dash.dashboard_id ? "Güncelle" : "Kaydet");
+  const saveBtn = el("button", { class: "btn btn-primary edit-only" }, dash.dashboard_id ? "Güncelle" : "Kaydet");
   saveBtn.addEventListener("click", () => withBusy(saveBtn, async () => {
     try {
       const body = {
@@ -1819,14 +1824,22 @@ function renderDashboardEditor(root) {
   }));
 
   const closeBtn = el("button", { class: "btn" }, "Kapat");
-  closeBtn.addEventListener("click", () => { state.currentDashboard = null; renderView("dashboards"); });
+  closeBtn.addEventListener("click", () => { state.currentDashboard = null; state.dashViewMode = false; renderView("dashboards"); });
+
+  // Düzenle / Gösterim geçişi: unsaved değişiklikler state.currentDashboard'da kalır, yalnızca görünüm değişir.
+  const modeBtn = el("button", { class: "btn" }, state.dashViewMode ? "Düzenle" : "Gösterim");
+  modeBtn.addEventListener("click", () => {
+    state.dashViewMode = !state.dashViewMode;
+    state.selectedWidgetId = null;
+    renderView("dashboards");
+  });
 
   card.appendChild(el("div", { class: "dash-toolbar" }, [
-    el("div", {}, [el("label", {}, "Ad"), nameInput]),
+    el("div", { class: "edit-only" }, [el("label", {}, "Ad"), nameInput]),
     el("div", {}, [el("label", {}, "Zoom"), el("div", { class: "row" }, [zoomInput, zoomLabel])]),
-    el("div", {}, [el("label", {}, "Şablon"), templateSelect]),
+    el("div", { class: "edit-only" }, [el("label", {}, "Şablon"), templateSelect]),
     undoBtn, redoBtn,
-    saveBtn, closeBtn,
+    saveBtn, modeBtn, closeBtn,
   ]));
 
   // --- Gövde: palet + canvas ---
@@ -1865,6 +1878,7 @@ function renderDashboardEditor(root) {
   function onKeyDown(e) {
     // Input/textarea odakta ise kısayolları devreye alma
     if (!qs("#dash-canvas-page")) return; // editör ekranda değilse (başka görünüme geçildi) kısayol çalışmasın
+    if (state.dashViewMode) return; // gösterim modunda düzenleme kısayolları kapalı
     const tag = document.activeElement?.tagName?.toLowerCase();
     if (tag === "input" || tag === "textarea" || tag === "select") return;
     if (e.ctrlKey && e.key === "z") { e.preventDefault(); undoDashboard(); }
@@ -2452,6 +2466,7 @@ function renderWidgetNode(obj, canvasPage) {
   node.appendChild(resizeHandle);
 
   node.addEventListener("mousedown", (e) => {
+    if (state.dashViewMode) return; // gösterim modunda seçim ve sürükleme yok
     if (e.target === resizeHandle) return;
     state.selectedWidgetId = obj.id;
     renderPropsPanel(qs("#dash-props-panel"));
@@ -2485,6 +2500,7 @@ function renderWidgetNode(obj, canvasPage) {
 
   resizeHandle.addEventListener("mousedown", (e) => {
     e.stopPropagation();
+    if (state.dashViewMode) return;
     const startX = e.clientX, startY = e.clientY;
     const origW = obj.w, origH = obj.h;
     let resized = false;
