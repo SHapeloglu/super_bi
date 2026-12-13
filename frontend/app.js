@@ -2099,7 +2099,7 @@ function renderDashboardEditor(root) {
 
   // Gösterim modunda menü gizli; çıkış yolu olarak yüzen "Çık" düğmesi (Esc de çıkarır).
   if (state.dashViewMode) {
-    const exitBtn = el("button", { class: "btn btn-ghost btn-sm gosterim-cik", title: "Gösterimden çık (Esc)" }, "Çık");
+    const exitBtn = el("button", { class: "btn btn-sm gosterim-cik", title: "Gösterimden çık (Esc)" }, "Çık");
     exitBtn.addEventListener("click", exitGosterim);
     root.appendChild(exitBtn);
   }
@@ -2370,7 +2370,7 @@ async function renderWidgetChart(obj, bodyEl) {
       table.appendChild(el("thead", {}, el("tr", {}, data.rawCols.map((c) => el("th", {}, c)))));
       const tbody = el("tbody");
       for (const row of data.rawRows.slice(0, 30)) {
-        tbody.appendChild(el("tr", {}, row.map((v) => el("td", {}, v === null ? "" : String(v)))));
+        tbody.appendChild(el("tr", {}, row.map((v) => el("td", {}, SuperBICellFormat.formatCell(v)))));
       }
       table.appendChild(tbody);
       bodyEl.style.overflow = "auto";
@@ -2624,6 +2624,30 @@ function renderCanvasPage(canvasPage) {
   for (const obj of dash.objects) {
     canvasPage.appendChild(renderWidgetNode(obj, canvasPage));
   }
+  fitGosterimCanvas(canvasPage);
+}
+
+// Gösterim modunda tuval ekran boyutuna ölçeklenir; pencere boyutu değişince yeniden hesaplanır.
+let gosterimResizeBound = false;
+
+/**
+ * Gösterim (tam ekran) modunda dashboard tuvalini pencereye sığdırır: sayfa oranı korunur, en fazla 2 kat büyütülür.
+ * Ölçek CSS zoom ile verilir, böylece düzen de (kaplanan alan ve kaydırma) ölçeğe göre hesaplanır. Düzenleme modunda zoom temizlenir.
+ */
+function fitGosterimCanvas(canvasPage) {
+  const page = canvasPage || qs("#dash-canvas-page");
+  if (!page || !state.currentDashboard) return;
+  if (!gosterimResizeBound) {
+    gosterimResizeBound = true;
+    window.addEventListener("resize", () => fitGosterimCanvas());
+  }
+  if (!state.dashViewMode) { page.style.zoom = ""; return; }
+  const pw = mmToPx(state.currentDashboard.page_w_mm);
+  const ph = mmToPx(state.currentDashboard.page_h_mm);
+  const availW = Math.max(200, window.innerWidth - 48);
+  const availH = Math.max(200, window.innerHeight - 48);
+  const scale = Math.min(availW / pw, availH / ph, 2);
+  page.style.zoom = String(scale);
 }
 
 // Tek widget'ı yeniden çizer; pushHistory() burada çağrılır.
