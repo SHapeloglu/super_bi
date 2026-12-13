@@ -140,6 +140,14 @@ input:focus, select:focus, textarea:focus { outline: 1px solid var(--accent); }
 /* Sayfa içeriği alanı: iç boşluk ve taşan kısım kaydırılır. */
 .view-root { flex: 1; padding: 20px; overflow: auto; }
 
+/* Gösterim (tam ekran) modu: üst çubuk gizlenir, dashboard ekranın tamamını kaplar.
+   Sınıf app.js içinde syncGosterimChrome ile yönetilir. */
+.app-shell.gosterim-tam .topbar { display: none; }
+.app-shell.gosterim-tam .view-root { padding: 0; }
+/* Menü gizliyken çıkış yolu: sağ üstte yüzen "Çık" düğmesi (Esc de çıkarır). */
+.gosterim-cik { position: fixed; top: 10px; right: 12px; z-index: 50; opacity: 0.8; }
+.gosterim-cik:hover { opacity: 1; }
+
 /* ---------- Genel kart / tablo / grid yardımcıları ---------- */
 
 /* Kart: panel zemini, ince kenarlık, yuvarlak köşe. */
