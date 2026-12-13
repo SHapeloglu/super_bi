@@ -2428,7 +2428,7 @@ function renderWidgetNode(obj, canvasPage) {
 
   const titleCfg = getWidgetConfig(obj) || {};
   const titleSpan = el("span", {
-    style: `font-size:${titleCfg.titleFontSize || 11}px;color:${titleCfg.titleColor || "var(--text)"}`,
+    style: SuperBITitleStyle.titleStyle(titleCfg),
   }, `${obj.title || obj.type}`);
 
   const headChildren = [titleSpan];
@@ -2562,9 +2562,13 @@ function renderPropsPanel(panel) {
   panel.appendChild(el("div", {}, [el("label", { class: "small" }, "Renk (grafik/vurgu rengi)"), colorInput]));
 
   const styleCfg = getWidgetConfig(obj) || {};
-  const titleFontSel = el("select", {}, [
-    { v: 10, l: "Küçük" }, { v: 12, l: "Orta" }, { v: 16, l: "Büyük" },
-  ].map(({ v, l }) => el("option", { value: v, selected: v === (styleCfg.titleFontSize || 11) ? "selected" : null }, l)));
+  const titlePxInput = el("input", {
+    type: "number", min: String(SuperBITitleStyle.MIN_PX), max: String(SuperBITitleStyle.MAX_PX), step: "1",
+    value: String(SuperBITitleStyle.pxFromConfig(styleCfg)),
+  });
+  const titleFontSel = el("select", {}, SuperBITitleStyle.FONTS.map((f) => el("option", {
+    value: f.value, selected: f.value === (styleCfg.titleFontFamily || "") ? "selected" : null,
+  }, f.label)));
   const titleColorInput = el("input", { type: "color", value: styleCfg.titleColor || "#e6e8ec" });
 
   /**
@@ -2575,13 +2579,19 @@ function renderPropsPanel(panel) {
     setWidgetConfig(obj, { ...current, ...patch });
     rerenderWidget(obj.id);
   }
-  titleFontSel.addEventListener("change", () => updateStyleConfig({ titleFontSize: parseInt(titleFontSel.value, 10) }));
+  titlePxInput.addEventListener("change", () => {
+    const px = SuperBITitleStyle.normalizePx(titlePxInput.value);
+    titlePxInput.value = String(px);
+    updateStyleConfig({ titleFontPx: px, titleFontSize: undefined });
+  });
+  titleFontSel.addEventListener("change", () => updateStyleConfig({ titleFontFamily: titleFontSel.value }));
   titleColorInput.addEventListener("change", () => updateStyleConfig({ titleColor: titleColorInput.value }));
 
   panel.appendChild(el("div", { class: "grid-2" }, [
-    el("div", {}, [el("label", { class: "small" }, "Başlık Punto"), titleFontSel]),
-    el("div", {}, [el("label", { class: "small" }, "Başlık Rengi"), titleColorInput]),
+    el("div", {}, [el("label", { class: "small" }, "Başlık Punto (px)"), titlePxInput]),
+    el("div", {}, [el("label", { class: "small" }, "Başlık Fontu"), titleFontSel]),
   ]));
+  panel.appendChild(el("div", {}, [el("label", { class: "small" }, "Başlık Rengi"), titleColorInput]));
   panel.appendChild(el("div", { class: "grid-2" }, [
     el("div", {}, [el("label", { class: "small" }, "X (mm)"), xInput]),
     el("div", {}, [el("label", { class: "small" }, "Y (mm)"), yInput]),
