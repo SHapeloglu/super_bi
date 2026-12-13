@@ -214,7 +214,57 @@ function showAppShell() {
   qs("#auth-screen").style.display = "none";
   qs("#app-shell").style.display = "flex";
   qs("#user-label").textContent = `${state.username || "?"} (${state.role || "?"})`;
+  // Gösterim bağlantısıyla (#gosterim/<id>) açıldıysa doğrudan o dashboard'u sade izleme modunda aç.
+  const hashId = dashboardIdFromHash();
+  if (hashId) {
+    state.view = "dashboards";
+    openDashboard(hashId, true, null);
+    return;
+  }
   renderView(state.view);
+}
+
+// Gösterim bağlantısı: #gosterim/<dashboard_id>. Sunucu tarafında yeni yol yok; sayfa bu hash ile açılır.
+const DASH_VIEW_HASH = /^#gosterim\/([A-Za-z0-9_-]+)$/;
+
+/** Adres çubuğundaki gösterim hash'inden dashboard kimliğini döner; yoksa null. */
+function dashboardIdFromHash() {
+  const m = DASH_VIEW_HASH.exec(location.hash);
+  return m ? m[1] : null;
+}
+
+/** Adres çubuğunu gösterim bağlantısına çevirir (sayfa yenilenmez, geçmişe kayıt eklenmez). */
+function setDashboardHash(id) {
+  history.replaceState(null, "", `${location.pathname}${location.search}#gosterim/${encodeURIComponent(id)}`);
+}
+
+/** Gösterim hash'i varsa temizler; adres çubuğu düz sayfa adresine döner. */
+function clearDashboardHash() {
+  if (dashboardIdFromHash()) history.replaceState(null, "", `${location.pathname}${location.search}`);
+}
+
+/**
+ * Bir dashboard'u sunucudan çekip editörde açar. viewMode true ise sade izleme modunda açar ve adres çubuğuna gösterim bağlantısını yazar; false ise düzenleme modunda açar.
+ * Erişim yoksa veya yüklenemezse hash temizlenir ve dashboard listesi gösterilir.
+ */
+async function openDashboard(id, viewMode, btn) {
+  const run = async () => {
+    try {
+      state.currentDashboard = await api.getDashboard(id);
+      state.dashViewMode = viewMode;
+      state.selectedWidgetId = null;
+      state.dashHistory = [];
+      state.dashHistoryIndex = -1;
+      if (viewMode) setDashboardHash(id); else clearDashboardHash();
+      renderView("dashboards");
+    } catch (e) {
+      clearDashboardHash();
+      state.currentDashboard = null;
+      handleApiError(e, "Açılamadı");
+      renderView("dashboards");
+    }
+  };
+  return btn ? withBusy(btn, run) : run();
 }
 
 // Giriş formunun modu: "login" (giriş) veya "register" (kayıt). Sekmeler ve form gönderimi bu değere bakar.
@@ -1725,18 +1775,8 @@ function renderDashList(container) {
     const openBtn = el("button", { class: "btn btn-sm" }, "Aç");
     const viewBtn = el("button", { class: "btn btn-sm" }, "Görüntüle");
     const delBtn = el("button", { class: "btn btn-sm btn-danger" }, "Sil");
-    const openDash = (viewMode, btn) => withBusy(btn, async () => {
-      try {
-        state.currentDashboard = await api.getDashboard(d.dashboard_id);
-        state.dashViewMode = viewMode;
-        state.selectedWidgetId = null;
-        state.dashHistory = [];
-        state.dashHistoryIndex = -1;
-        renderView("dashboards");
-      } catch (e) { handleApiError(e, "Açılamadı"); }
-    });
-    openBtn.addEventListener("click", () => openDash(false, openBtn));
-    viewBtn.addEventListener("click", () => openDash(true, viewBtn));
+    openBtn.addEventListener("click", () => openDashboard(d.dashboard_id, false, openBtn));
+    viewBtn.addEventListener("click", () => openDashboard(d.dashboard_id, true, viewBtn));
     delBtn.addEventListener("click", async () => {
       if (!confirm(`"${d.name}" silinsin mi?`)) return;
       try {
@@ -1832,14 +1872,33 @@ function renderDashboardEditor(root) {
   }));
 
   const closeBtn = el("button", { class: "btn" }, "Kapat");
-  closeBtn.addEventListener("click", () => { state.currentDashboard = null; state.dashViewMode = false; renderView("dashboards"); });
+  closeBtn.addEventListener("click", () => {
+    state.currentDashboard = null;
+    state.dashViewMode = false;
+    clearDashboardHash();
+    renderView("dashboards");
+  });
 
   // Düzenle / Gösterim geçişi: unsaved değişiklikler state.currentDashboard'da kalır, yalnızca görünüm değişir.
   const modeBtn = el("button", { class: "btn" }, state.dashViewMode ? "Düzenle" : "Gösterim");
   modeBtn.addEventListener("click", () => {
     state.dashViewMode = !state.dashViewMode;
     state.selectedWidgetId = null;
+    if (state.dashViewMode && dash.dashboard_id) setDashboardHash(dash.dashboard_id);
+    else clearDashboardHash();
     renderView("dashboards");
+  });
+
+  // Gösterim bağlantısını panoya kopyalar (yalnızca gösterim modunda ve kayıtlı dashboard'da görünür).
+  const linkBtn = el("button", { class: "btn view-only" }, "Bağlantıyı kopyala");
+  linkBtn.addEventListener("click", async () => {
+    if (!dash.dashboard_id) { toast("Önce dashboard'u kaydedin", "error"); return; }
+    try {
+      await navigator.clipboard.writeText(location.href);
+      toast("Bağlantı kopyalandı", "success");
+    } catch {
+      toast("Kopyalanamadı; adres çubuğundaki bağlantıyı kullanın", "error");
+    }
   });
 
   card.appendChild(el("div", { class: "dash-toolbar" }, [
@@ -1847,7 +1906,7 @@ function renderDashboardEditor(root) {
     el("div", {}, [el("label", {}, "Zoom"), el("div", { class: "row" }, [zoomInput, zoomLabel])]),
     el("div", { class: "edit-only" }, [el("label", {}, "Şablon"), templateSelect]),
     undoBtn, redoBtn,
-    saveBtn, modeBtn, closeBtn,
+    saveBtn, modeBtn, linkBtn, closeBtn,
   ]));
 
   // --- Gövde: palet + canvas ---
