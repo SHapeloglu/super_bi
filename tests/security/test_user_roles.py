@@ -185,6 +185,54 @@ def test_okuma_ve_calistirma_viewer_icin_acik():
         assert getattr(guard, "__name__", "") == "get_current_user", (ep.__name__, guard)
 
 
+# ── 6. Parola sıfırlanınca eski oturumlar düşer ───────────────────
+
+def _req(repo):
+    """get_current_user için minimal istek: yalnız app.state.user_repo ve çerez/başlık alanları."""
+    return SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(user_repo=repo)),
+                           cookies={}, headers={}, method="GET")
+
+
+def _bearer(token):
+    from fastapi.security import HTTPAuthorizationCredentials
+    return HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
+
+
+def test_token_surumu_claim_olarak_tasinir():
+    from app.auth.jwt_core import create_token, parse_token
+    data = parse_token(create_token("u1", "ali", "viewer", 3))
+    assert data.token_version == 3, data
+    # Eski token (tv yok) 0 sayılır.
+    assert parse_token(create_token("u1", "ali", "viewer")).token_version == 0
+
+
+def test_parola_sifirlama_eski_oturumu_dusurur():
+    from app import deps
+    from app.auth.jwt_core import create_token
+    repo, admin, editor, viewer = _repo()
+    old_token = create_token(viewer.user_id, viewer.username, viewer.role, viewer.token_version)
+    # Sıfırlamadan önce oturum geçerli.
+    assert deps.get_current_user(_req(repo), _bearer(old_token)).user_id == viewer.user_id
+    users_api.reset_user_password(viewer.user_id, users_api.PasswordResetIn(password="yeni-parola-9"),
+                                  current=_u(admin.user_id, "admin"), repo=repo)
+    # Sıfırlamadan sonra eski token 401 alır.
+    assert _status(lambda: deps.get_current_user(_req(repo), _bearer(old_token))) == 401
+    # Yeni parolayla açılan yeni oturum çalışır.
+    fresh = repo.authenticate("vw", "yeni-parola-9")
+    new_token = create_token(fresh.user_id, fresh.username, fresh.role, fresh.token_version)
+    assert deps.get_current_user(_req(repo), _bearer(new_token)).user_id == viewer.user_id
+
+
+def test_rol_degisikligi_oturumu_dusurmez():
+    from app import deps
+    from app.auth.jwt_core import create_token
+    repo, admin, editor, viewer = _repo()
+    tok = create_token(viewer.user_id, viewer.username, viewer.role, viewer.token_version)
+    repo.update_role(viewer.user_id, "editor")
+    data = deps.get_current_user(_req(repo), _bearer(tok))
+    assert data.role == "editor", "rol DB'den okunmadı"
+
+
 # ── Çalıştırıcı ───────────────────────────────────────────────────
 
 def main() -> int:

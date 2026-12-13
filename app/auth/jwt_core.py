@@ -43,16 +43,20 @@ class TokenData:
     user_id:  str
     username: str
     role:     str
+    # Oturum sürümü (token'daki 'tv'); parola sıfırlanınca değişir. Eski token'larda yok, 0 sayılır.
+    token_version: int = 0
 
 
-def create_token(user_id: str, username: str, role: str) -> str:
-    """Kullanıcı bilgileriyle imzalı bir JWT token üretir. Süresi DATALENS_JWT_EXPIRE_MINUTES ile belirlenir (varsayılan 480 dk = 8 saat)."""
+def create_token(user_id: str, username: str, role: str, token_version: int = 0) -> str:
+    """Kullanıcı bilgileriyle imzalı bir JWT token üretir. Süresi DATALENS_JWT_EXPIRE_MINUTES ile belirlenir (varsayılan 480 dk = 8 saat).
+    token_version: kullanıcının oturum sürümü ('tv'); veritabanındakiyle eşleşmezse token kabul edilmez."""
     # Token zamanları UTC olarak yazılır. iat: oluşturulma, exp: bitiş zamanı.
     now = datetime.now(timezone.utc)
     payload = {
         "sub":      user_id,
         "username": username,
         "role":     role,
+        "tv":       int(token_version),
         "iat":      now,
         "exp":      now + timedelta(minutes=_EXPIRE_MINUTES),
     }
@@ -80,4 +84,9 @@ def parse_token(token: str) -> TokenData:
     if not user_id or not role:
         raise ValueError("Token içeriği eksik")
 
-    return TokenData(user_id=user_id, username=username or "", role=role)
+    try:
+        token_version = int(payload.get("tv", 0))
+    except (TypeError, ValueError):
+        raise ValueError("Geçersiz token")
+
+    return TokenData(user_id=user_id, username=username or "", role=role, token_version=token_version)

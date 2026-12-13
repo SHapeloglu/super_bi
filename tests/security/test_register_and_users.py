@@ -46,7 +46,7 @@ class _Repo:
         if self.duplicate:
             raise ValueError(f"Kullanıcı adı zaten alınmış: {username}")
         self.created.append((username, role))
-        return SimpleNamespace(user_id="u-1", username=username, role=role or "viewer")
+        return SimpleNamespace(user_id="u-1", username=username, role=role or "viewer", token_version=0)
 
 
 def _env(value):

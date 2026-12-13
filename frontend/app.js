@@ -1479,6 +1479,8 @@ function renderResultCard(resultCard) {
     resultCard.appendChild(saveHistBtn);
 
     const saveDatasetBtn = el("button", { class: "btn btn-sm", style: "margin:10px 0 10px 8px" }, "Dataset Olarak Kaydet");
+    // Veri seti kaydetmek editör ve admin işidir; viewer sorguyu yalnız çalıştırır.
+    if (!SuperBIRole.canEditContent(state.role)) saveDatasetBtn.style.display = "none";
     saveDatasetBtn.addEventListener("click", () => withBusy(saveDatasetBtn, async () => {
       const name = prompt("Bu sorguyu hangi isimle kaydedelim? (Aynı isim varsa GÜNCELLENİR — ona bağlı tüm widget'lar otomatik yeni veriyi gösterir)");
       if (!name) return;
@@ -1882,6 +1884,8 @@ async function renderDashboardsView(root) {
     state.showTemplatePicker = true;
     renderView("dashboards");
   });
+  // Viewer pano oluşturamaz (sunucu da 403 döner); düğme yalnız editör ve admin'e görünür.
+  if (!SuperBIRole.canEditContent(state.role)) newBtn.style.display = "none";
   listCard.appendChild(newBtn);
 
   if (state.showTemplatePicker) {
@@ -1934,6 +1938,11 @@ function renderDashList(container) {
     const openBtn = el("button", { class: "btn btn-sm" }, "Düzenle");
     const viewBtn = el("button", { class: "btn btn-sm" }, "Görüntüle");
     const delBtn = el("button", { class: "btn btn-sm btn-danger" }, "Sil");
+    // Viewer yalnız Görüntüle kullanır; düzenleme ve silme editör ve admin'e açık.
+    if (!SuperBIRole.canEditContent(state.role)) {
+      openBtn.style.display = "none";
+      delBtn.style.display = "none";
+    }
     openBtn.addEventListener("click", () => openDashboard(d.dashboard_id, false, openBtn));
     viewBtn.addEventListener("click", () => openDashboard(d.dashboard_id, true, viewBtn));
     delBtn.addEventListener("click", async () => {

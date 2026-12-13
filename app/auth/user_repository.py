@@ -50,6 +50,8 @@ class User:
     role:          str
     created_at:    Optional[str] = None
     last_login:    Optional[str] = None
+    # Oturum sürümü: parola sıfırlanınca artar; token'daki 'tv' ile eşleşmeyen oturumlar geçersizdir.
+    token_version: int = 0
 
 
 def _hash_password(password: str) -> str:
@@ -180,9 +182,10 @@ class UserRepository:
         self._s.execute("UPDATE users SET role=? WHERE user_id=?", (role, user_id))
 
     def set_password(self, user_id: str, password: str) -> None:
-        """Kullanıcının parolasını yeni değerle hash'leyip günceller. Düz parola veritabanına yazılmaz."""
+        """Kullanıcının parolasını yeni değerle hash'leyip günceller ve oturum sürümünü artırır.
+        Böylece bu kullanıcının eski token'ları bir sonraki istekte geçersiz olur. Düz parola veritabanına yazılmaz."""
         self._s.execute(
-            "UPDATE users SET password_hash=? WHERE user_id=?",
+            "UPDATE users SET password_hash=?, token_version=token_version+1 WHERE user_id=?",
             (_hash_password(password), user_id),
         )
 
@@ -193,4 +196,5 @@ class UserRepository:
             user_id=row["user_id"], username=row["username"],
             password_hash=row["password_hash"], role=row["role"],
             created_at=row["created_at"], last_login=row["last_login"],
+            token_version=row["token_version"],
         )

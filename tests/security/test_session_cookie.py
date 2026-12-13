@@ -30,7 +30,7 @@ from app import deps  # noqa: E402
 from app.api import auth  # noqa: E402
 from app.auth.jwt_core import create_token  # noqa: E402
 
-KULLANICI = SimpleNamespace(user_id="u-1", username="ali", role="viewer")
+KULLANICI = SimpleNamespace(user_id="u-1", username="ali", role="viewer", token_version=0)
 
 
 class _Repo:
