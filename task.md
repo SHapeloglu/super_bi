@@ -4,6 +4,17 @@ Son güncelleme: 2026-11-09. Kaynak: 2026-10-24 yorum taraması, 2026-10-25 md b
 
 ## 🔜 Sıradaki
 
+### Eksikler (Superset karşılaştırması, 2026-12-14; ayrıntı backlog.md)
+- [ ] Yedek geri yükleme testi: haftalık geri yükleme denemesi ve `DATALENS_DB_ENCRYPTION_KEY` yedek yeri (backlog 3.4).
+- [ ] Şema migration tablosu: `add_column_if_missing` yerine sürüm tablosu ve sıralı migration (Faz 3.5).
+- [ ] Native dashboard filtreleri ve çapraz filtreleme: önce tasarım notu, kapsam kararı bekliyor.
+- [ ] RLS kurallarının admin UI'da yönetimi.
+- [ ] Zamanlanmış CSV/XLSX raporları ve eşik uyarısı: SMTP sağlayıcısı kararı bekliyor. PNG sonra.
+- [ ] Semantik katman: kayıtlı ölçüler, filtre bağlamı, zaman karşılaştırması (Faz 2).
+- [ ] Gömme (imzalı token, frame-ancestors, CSP) (Faz 4.1); RLS UI'dan sonra.
+- [ ] Gösterge (gauge) grafik türü; pivot ve ısı haritası iki boyutlu veri modeli gerektirir.
+- [ ] README ve belgelerde yeni özellikler (XLSX, JSON aktarımı, huni, drill-down).
+
 ### Güvenlik ve yetki (2026-11-09 açık kalanlar)
 - [x] Frontend `schema_name` ve `calculated_fields` gönderiyor (`dataset_payload.js`, 2026-11-09).
 - [x] Paylaşılan veri seti senaryosu (2026-11-25, yerel API): alıcı paylaşılan listeyi görüyor; izinli tablo kolonu 200, izinsiz tablo kolonu ve şema listesi 404; izinli tablo üzerinde veri seti kurulup çalıştı (200); izinsiz tablo ile veri seti 403. Tarayıcı (widget UI) testi hâlâ açık.
@@ -92,6 +103,10 @@ Son güncelleme: 2026-11-09. Kaynak: 2026-10-24 yorum taraması, 2026-10-25 md b
 ### Tarih belirsiz / Temmuz 2026
 - [x] `docs/` klasörü + README.md GitHub'a push edildi (repo: `SHapeloglu/super_bi`).
 - [x] Bağlantı parolalarının Fernet ile şifrelenmesi ve restart sonrası otomatik yeniden bağlanma (`app/core/crypto.py`, `password_enc`); hesaplanmış alan formüllerinde `;` reddi; sqlglot `==25.34.1` tam sürüm pin. Sunucuda doğrulandı 2026-09-15.
+
+### 2026-12-14 — XLSX, widget tam ekran, huni, drill-down, JSON aktarımı
+- [x] Widget başına gerçek `.xlsx` dışa aktarma (`xlsx_export.js`, bağımlılıksız) ve `⤢` tam ekran (PR #45, canlı 2026-12-13 23:02 yedek zamanıyla).
+- [x] Huni grafiği, grafik etiketine tıklayınca ham satır penceresi (drill-to-detail), dashboard JSON dışa/içe aktarma (`dashboard_io.js`) (PR #46, canlı 2026-12-14).
 
 ## Çalışma notları
 
