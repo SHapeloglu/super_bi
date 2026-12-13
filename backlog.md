@@ -77,6 +77,26 @@ Son güncelleme: 2026-11-09. Kaynak: eski `docs/BACKLOG.md` (2026-10-25 birleşt
 - **Kategori:** teknik borç
 - **Durum:** `dataset_payload.js` `schema_name` ve `calculated_fields` gönderiyor (2026-11-09); test `tests/frontend/dataset_payload.test.js`.
 
+### Native dashboard filtreleri ve çapraz filtreleme
+- **Kategori:** yeni özellik
+- **Neden:** Superset'in en çok kullanılan özelliği; gösterim modunda tek filtreyle birden çok widget'ı yönetmek. SuperBI'de filtre yok.
+- **Notlar:** Dashboard seviyesinde filtre tanımı (tekil seçim, çoklu seçim, tarih aralığı). Her filtre, widget'ların veri ayarındaki kolona eşlenir. Çapraz filtreleme: grafiğe tıklama diğer widget'ları filtreler. Büyüklük L. Karar gerekli: varsayılan kapsam tüm widget'lar mı; eşleme UI'da nasıl yapılır.
+
+### Zamanlanmış raporlar ve eşik uyarıları
+- **Kategori:** yeni özellik
+- **Neden:** Faz 3.2 (zamanlanmış yenileme) bunun ilk adımı; kullanıcı raporu kendisi açmadan veri alabilmeli.
+- **Notlar:** İlk sürüm CSV/XLSX e-postası ve "değer X'i geçerse bildir" uyarısı. Zamanlayıcı konteyner içinde (Celery/Redis yok, Faz 3.1 kararı). PNG için headless tarayıcı gerekir ve RAM'i zorlar; ikinci sürüm. Karar gerekli: SMTP sağlayıcısı ve gönderen adresi.
+
+### Gösterge (gauge), pivot ve ısı haritası grafikleri
+- **Kategori:** yeni özellik
+- **Neden:** Superset'te var, SuperBI'de yok. Gösterge tek değer ve üst sınır ile kolay (S). Pivot ve ısı haritası iki boyutlu veri modeli ister (M).
+- **Notlar:** Gösterge için üst sınır ayarı yeterli. Pivot için satır, sütun, değer ve toplama seçimi gerekir.
+
+### Dashboard JSON içe aktarmada bağlantı eşleme
+- **Kategori:** iyileştirme
+- **Neden:** Şu an JSON'daki `conn_id` değerleri başka kurulumda geçersiz; kullanıcı yalnız uyarı görüyor.
+- **Notlar:** İçe aktarma sırasında grafik başına bağlantı seçimi ya da toplu eşleme. Küçük-orta iş (S–M).
+
 ## Teknik borç
 
 ### Rekabet ve pazar araştırması
