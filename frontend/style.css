@@ -293,6 +293,12 @@ pre.sql-preview {
 .dash-widget .del-btn { cursor: pointer; color: var(--danger); font-size: 12px; }
 .dash-widget .export-btn { cursor: pointer; color: var(--muted); font-size: 12px; margin-right: 8px; }
 .dash-widget .export-btn:hover { color: var(--accent); }
+.dash-widget .xlsx-btn { font-size: 10px; font-weight: 600; letter-spacing: 0.02em; }
+.dash-widget-actions { display: flex; align-items: center; gap: 2px; margin-left: auto; white-space: nowrap; }
+/* Tek widget tam ekran: tarayıcı alanı kaplar; konum ve boyut satır içi stilleri ezilir. Başlık ve gövde okunurluk için büyür. */
+.dash-widget:fullscreen { left: 0 !important; top: 0 !important; width: 100vw !important; height: 100vh !important; border: none; border-radius: 0; }
+.dash-widget:fullscreen .dash-widget-head { padding: 8px 14px; font-size: 14px; }
+.dash-widget:fullscreen .dash-widget-body { font-size: 14px; }
 /* Aynı seçici (213. satır) ikinci kez tanımlanıyor; sadece boşluk ekler. Yeni kural eklemeden önce 213'e bakın. */
 .dash-widget-head { gap: 4px; }
 

@@ -7,6 +7,8 @@
 import { createApiClient } from "./api.js";
 // CSV yardımcıları csv_escape.js (klasik script, index.html'de app.js'ten önce yüklenir) içinden gelir.
 const { rowsToCsv } = window.SuperBICsv;
+// Excel (.xlsx) üretimi xlsx_export.js içinden gelir (klasik script, index.html'de yüklenir).
+const { buildXlsx } = window.SuperBIXlsx;
 const SuperBIHistory = window.SuperBIHistory;
 const SuperBIShared = window.SuperBIShared;
 
@@ -2110,8 +2112,8 @@ function renderDashboardEditor(root) {
     // Input/textarea odakta ise kısayolları devreye alma
     if (!qs("#dash-canvas-page")) return; // editör ekranda değilse (başka görünüme geçildi) kısayol çalışmasın
     if (state.dashViewMode) {
-      // Gösterim modunda yalnız Esc çalışır (çıkış); düzenleme kısayolları kapalı.
-      if (e.key === "Escape") exitGosterim();
+      // Gösterim modunda yalnız Esc çalışır (çıkış); düzenleme kısayolları kapalı. Widget tam ekrandayken Esc yalnız tam ekrandan çıkarır.
+      if (e.key === "Escape" && !document.fullscreenElement) exitGosterim();
       return;
     }
     const tag = document.activeElement?.tagName?.toLowerCase();
@@ -2324,6 +2326,17 @@ function disposeWidgetChart(widgetId) {
 }
 
 /**
+ * KPI değerinin yazı boyutunu (px) verir. Normalde widget'ın mm yüksekliğine göre (en fazla 28 px) hesaplanır. Widget tam ekrandaysa gövdenin gerçek yüksekliğine göre büyür (en fazla 180 px).
+ * Parametreler: obj = widget nesnesi; bodyEl = gövde kutusu (tam ekran kontrolü için DOM'a bakar).
+ */
+function kpiValuePx(obj, bodyEl) {
+  if (bodyEl && bodyEl.closest(".dash-widget:fullscreen")) {
+    return Math.round(Math.min(180, Math.max(28, bodyEl.clientHeight * 0.4)));
+  }
+  return Math.min(28, 14 + obj.h / 6);
+}
+
+/**
  * Bir widget'ı gövde kutusuna (bodyEl) çizer. Türüne göre farklı yollar izler:
  * - text: düzenlenebilir metin kutusu (sunucu sorgusu yok).
  * - veri bağlı değilse 'bağlayın' uyarısı.
@@ -2393,7 +2406,7 @@ async function renderWidgetChart(obj, bodyEl) {
       widgetDataCache.set(obj.id, { kind: "kpi", value: total, label: config.valueCol });
       bodyEl.innerHTML = "";
       bodyEl.appendChild(el("div", { style: "text-align:center" }, [
-        el("div", { style: `font-size:${Math.min(28, 14 + obj.h / 6)}px;font-weight:700;color:${obj.color || "#378ADD"}` }, formatNumber(total)),
+        el("div", { style: `font-size:${kpiValuePx(obj, bodyEl)}px;font-weight:700;color:${obj.color || "#378ADD"}` }, formatNumber(total)),
         el("div", { class: "muted small" }, config.valueCol),
       ]));
       return;
@@ -2608,6 +2621,79 @@ function exportWidget(obj) {
   triggerDownload(rowsToCsv(cached.rawCols, cached.rawRows), `${nameBase}.csv`, "text/csv;charset=utf-8");
 }
 
+const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+/**
+ * Bir widget'ın önbellekteki verisini gerçek Excel dosyası (.xlsx) olarak indirir. Tablo, matris, KPI ve grafik verisi için çalışır; metin widget'ı veri taşımaz.
+ * Veri henüz çekilmemişse 'önce veri bağlayın' uyarısı gösterilir. Grafiklerde PNG yerine ham veri (etiket + seri değerleri) yazılır.
+ */
+function exportWidgetXlsx(obj) {
+  const cached = widgetDataCache.get(obj.id);
+  if (!cached) {
+    toast("Dışa aktarılacak veri yok — önce widget'a veri bağlayın", "error");
+    return;
+  }
+  const nameBase = safeFilename(obj.title || obj.type);
+  const isKpi = cached.kind === "kpi";
+  const cols = isKpi ? [cached.label || "değer"] : cached.rawCols;
+  const rows = isKpi ? [[cached.value]] : cached.rawRows;
+  const bytes = buildXlsx(cols, rows, obj.title || obj.type);
+  triggerDownload(new Blob([bytes], { type: XLSX_MIME }), `${nameBase}.xlsx`, XLSX_MIME);
+}
+
+/* ---- Widget tam ekran ---- */
+
+/**
+ * Bir widget'ı tarayıcının tam ekran modunda açar; zaten tam ekrandaysa kapatır. Desteklenmiyorsa uyarı verir.
+ * Parametre node: widget düğümü (.dash-widget). Tam ekran değişince grafikler ve KPI yeni boyuta göre yeniden çizilir (bkz. bindWidgetFullscreen).
+ */
+function toggleWidgetFullscreen(node) {
+  if (document.fullscreenElement) {
+    document.exitFullscreen().catch(() => {});
+    return;
+  }
+  if (!node.requestFullscreen) {
+    toast("Tarayıcı tam ekranı desteklemiyor", "error");
+    return;
+  }
+  node.requestFullscreen().catch(() => toast("Tam ekran açılamadı", "error"));
+}
+
+let widgetFullscreenBound = false;
+// Son tam ekrana alınan widget düğümü; tam ekrandan çıkınca yeniden boyutlanması için tutulur.
+let widgetFsNode = null;
+
+/**
+ * Tam ekrandaki (veya tam ekrandan yeni çıkan) widget'ın gövdesini yeni boyuta uydurur: grafik resize edilir, KPI kartı yeniden çizilir (yazı boyutu yüksekliğe bağlı).
+ * Diğer widget'ların boyutu değişmediği için onlara dokunulmaz (KPI'lar sunucudan yeniden sorgulanmaz).
+ */
+function refitWidgetNode(node) {
+  const dash = state.currentDashboard;
+  const obj = dash && dash.objects.find((o) => o.id === node.dataset.widgetId);
+  if (!obj) return;
+  if (obj.type === "kpi") {
+    renderWidgetChart(obj, node.querySelector(".dash-widget-body"));
+    return;
+  }
+  const chart = chartInstances.get(obj.id);
+  if (chart) chart.resize();
+}
+
+/**
+ * Tam ekran olayını dinler (bir kez eklenir). Açılışta ve kapanışta ilgili widget bir kare sonra yeniden boyutlandırılır; böylece tarayıcı yeni boyutu hesaplamış olur.
+ */
+function bindWidgetFullscreen() {
+  if (widgetFullscreenBound) return;
+  widgetFullscreenBound = true;
+  document.addEventListener("fullscreenchange", () => {
+    const target = document.fullscreenElement || widgetFsNode;
+    widgetFsNode = document.fullscreenElement;
+    requestAnimationFrame(() => {
+      if (target && target.isConnected) refitWidgetNode(target);
+    });
+  });
+}
+
 /* ---- Canvas render ---- */
 
 /**
@@ -2704,18 +2790,30 @@ function renderWidgetNode(obj, canvasPage) {
     style: SuperBITitleStyle.titleStyle(titleCfg),
   }, `${obj.title || obj.type}`);
 
-  const headChildren = [titleSpan];
+  const actionEls = [];
   if (obj.type !== "text") {
-    const exportBtn = el("span", { class: "export-btn", title: "Dışa aktar" }, "⬇");
+    const exportBtn = el("span", { class: "export-btn", title: "Dışa aktar (grafik PNG, tablo/KPI CSV)" }, "⬇");
     exportBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       exportWidget(obj);
     });
-    headChildren.push(exportBtn);
+    const xlsxBtn = el("span", { class: "export-btn xlsx-btn", title: "Excel olarak indir (.xlsx)" }, "XLSX");
+    xlsxBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      exportWidgetXlsx(obj);
+    });
+    actionEls.push(exportBtn, xlsxBtn);
   }
-  headChildren.push(delBtn);
+  const fsBtn = el("span", { class: "export-btn fs-btn", title: "Tam ekran" }, "⤢");
+  fsBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    toggleWidgetFullscreen(node);
+  });
+  // Düğmeler tek grupta sağa yaslanır; başlık şeridi (space-between) düğmeleri aralara dağıtmasın.
+  const actions = el("div", { class: "dash-widget-actions" }, [...actionEls, fsBtn, delBtn]);
+  bindWidgetFullscreen();
 
-  const head = el("div", { class: "dash-widget-head" }, headChildren);
+  const head = el("div", { class: "dash-widget-head" }, [titleSpan, actions]);
   const bodyEl = el("div", { class: "dash-widget-body" });
   renderWidgetChart(obj, bodyEl);
   const resizeHandle = el("div", { class: "dash-widget-resize" });
