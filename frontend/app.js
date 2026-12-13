@@ -1336,12 +1336,20 @@ async function renderHistoryView(root) {
 
   const recentCard = el("div", { class: "card" });
   recentCard.appendChild(el("h3", {}, "Son Çalıştırılanlar"));
+  recentCard.appendChild(el("p", { class: "muted small" },
+    "Mod: 'live' sorgu kaynak veritabanına gitti ve taze sonuç geldi. 'memory' sonuç önbellekten geldi; veritabanına gidilmedi. " +
+    "Önbellek süresi: Geçmişe kaydedilmemiş sonuçlar 30 sn, 'Onayla' ile kalıcılaştırılanlar 5 dk. " +
+    "Süre sütunu, memory satırlarında orijinal sorgunun süresidir; önbellekten dönüş süresi değildir."));
   const recentBody = el("div", {}, el("p", { class: "muted" }, "Yükleniyor…"));
   recentCard.appendChild(recentBody);
   root.appendChild(recentCard);
 
   const groupsCard = el("div", { class: "card" });
   groupsCard.appendChild(el("h3", {}, "Sorgu Grupları (fingerprint bazlı sürümler)"));
+  groupsCard.appendChild(el("p", { class: "muted small" },
+    "Aynı yapıdaki sorgular tek grupta toplanır. Gruplama anahtarı: tablo, join'ler ve group_by. " +
+    "Seçilen kolonlar ve filtreler anahtara girmez; aynı tablo üzerinde farklı kolonlu raporlar aynı grupta görünebilir. " +
+    "Grup satırında sürüm sayısı, son çalışma ve ortalama süre gösterilir. 'Grubu Sil' gruptaki tüm sürümleri siler."));
   const groupsBody = el("div", {}, el("p", { class: "muted" }, "Yükleniyor…"));
   groupsCard.appendChild(groupsBody);
   root.appendChild(groupsCard);
