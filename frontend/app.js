@@ -11,6 +11,8 @@ const { rowsToCsv } = window.SuperBICsv;
 const { buildXlsx } = window.SuperBIXlsx;
 // Dashboard JSON dışa/içe aktarma doğrulaması dashboard_io.js içinden gelir (klasik script).
 const DashboardIo = window.SuperBIDashboardIo;
+// Widget toplamlarının sunucuda (GROUP BY) hesaplanması widget_query.js içinde (klasik script).
+const WidgetQuery = window.SuperBIWidgetQuery;
 const SuperBIHistory = window.SuperBIHistory;
 const SuperBIShared = window.SuperBIShared;
 
@@ -2282,6 +2284,11 @@ async function runWidgetQuery(config, fields, sample) {
  * Dönüş: { labels, values, rawRows, rawCols }.
  */
 async function fetchWidgetData(config) {
+  // Toplama sunucuda yapılır (tüm tablo üzerinden); istemci örneği toplanmaz.
+  if (WidgetQuery.isServerAgg(config.agg)) {
+    const agg = await fetchServerAggregate(config, [config.valueCol]);
+    return { labels: agg.labels, values: agg.seriesValues[0], rawRows: agg.rawRows, rawCols: agg.rawCols };
+  }
   const fields = {};
   fields[config.labelCol] = "dim";
   fields[config.valueCol] = "dim";
@@ -2315,6 +2322,20 @@ async function fetchWidgetData(config) {
 }
 
 /**
+ * Etiket başına toplamayı sunucuda yaptırır (GROUP BY + SUM/AVG/COUNT/MIN/MAX). Filtreler sorguya dahildir; sonuç tüm tablo üzerinden hesaplanır.
+ * Dönüş: { labels, seriesValues, rawRows, rawCols }. Gruplar en fazla WidgetQuery.MAX_GROUPS kadardır.
+ */
+async function fetchServerAggregate(config, valueCols) {
+  const base = await resolveQueryBase(config);
+  const { body, aliases } = WidgetQuery.buildAggregateBody(base, config.labelCol, valueCols, config.agg);
+  const res = await api.runQuery(body);
+  const { labels, seriesValues } = WidgetQuery.readAggregateRows(res, config.labelCol, aliases);
+  const rawCols = [config.labelCol, ...valueCols];
+  const rawRows = labels.map((l, i) => [l, ...seriesValues.map((sv) => sv[i])]);
+  return { labels, seriesValues, rawRows, rawCols };
+}
+
+/**
  * Çok serili widget için değer kolonlarının listesini döndürür. Önce valueCols (birden çok), yoksa tek valueCol kullanılır; ikisi de yoksa boş dizi döner.
  */
 function getValueCols(config) {
@@ -2330,6 +2351,10 @@ function getValueCols(config) {
  */
 async function fetchMultiSeriesData(config) {
   const valueCols = getValueCols(config);
+  if (WidgetQuery.isServerAgg(config.agg) && valueCols.length) {
+    const agg = await fetchServerAggregate(config, valueCols);
+    return { labels: agg.labels, seriesValues: agg.seriesValues, seriesNames: valueCols, rawRows: agg.rawRows, rawCols: agg.rawCols };
+  }
   const fields = {};
   fields[config.labelCol] = "dim";
   for (const vc of valueCols) fields[vc] = "dim";

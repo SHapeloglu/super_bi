@@ -56,6 +56,7 @@ def preview_sql(body: SQLPreviewRequest):
             order_by=body.order_by,
             limit=body.limit,
             calculated_fields=body.calculated_fields,
+            formula_only_columns=body.formula_only_columns,
             db_type=body.db_type or "sqlite",
             schema=body.schema_name,
         )
@@ -107,6 +108,7 @@ def run_query(
             limit=body.sample,
             offset=0,
             calculated_fields=body.calculated_fields,
+            formula_only_columns=body.formula_only_columns,
             db_type=meta.db_type,
             schema=body.schema_name,
         )
@@ -176,6 +178,7 @@ async def stream_query(
             limit=body.limit,
             offset=body.offset,
             calculated_fields=body.calculated_fields,
+            formula_only_columns=body.formula_only_columns,
             db_type=meta.db_type,
             schema=body.schema_name,
         )
