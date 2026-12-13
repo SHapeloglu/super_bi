@@ -9,6 +9,8 @@ import { createApiClient } from "./api.js";
 const { rowsToCsv } = window.SuperBICsv;
 // Excel (.xlsx) üretimi xlsx_export.js içinden gelir (klasik script, index.html'de yüklenir).
 const { buildXlsx } = window.SuperBIXlsx;
+// Dashboard JSON dışa/içe aktarma doğrulaması dashboard_io.js içinden gelir (klasik script).
+const DashboardIo = window.SuperBIDashboardIo;
 const SuperBIHistory = window.SuperBIHistory;
 const SuperBIShared = window.SuperBIShared;
 
@@ -1662,6 +1664,7 @@ const WIDGET_TYPES = [
   { type: "scatter", label: "Dağılım Grafiği",    w: 90,  h: 70 },
   { type: "pie",     label: "Pasta Grafik",        w: 70,  h: 70 },
   { type: "donut",   label: "Halka Grafik",        w: 70,  h: 70 },
+  { type: "funnel",  label: "Huni Grafik",         w: 80,  h: 80 },
   { type: "table",   label: "Tablo",              w: 120, h: 80 },
   { type: "matrix",  label: "Matris",             w: 120, h: 80 },
   { type: "map",     label: "Harita",             w: 100, h: 90 },
@@ -1890,6 +1893,18 @@ async function renderDashboardsView(root) {
   if (!SuperBIRole.canEditContent(state.role)) newBtn.style.display = "none";
   listCard.appendChild(newBtn);
 
+  const importInput = el("input", { type: "file", accept: ".json,application/json", style: "display:none" });
+  const importBtn = el("button", { class: "btn btn-sm", style: "margin-left:8px", title: "Daha önce dışa aktarılmış bir dashboard dosyasını yükle" }, "JSON İçe Aktar");
+  importBtn.addEventListener("click", () => importInput.click());
+  importInput.addEventListener("change", () => {
+    const f = importInput.files[0];
+    importInput.value = "";
+    if (f) importDashboardFile(f);
+  });
+  if (!SuperBIRole.canEditContent(state.role)) importBtn.style.display = "none";
+  listCard.appendChild(importBtn);
+  listCard.appendChild(importInput);
+
   if (state.showTemplatePicker) {
     listCard.appendChild(renderTemplatePicker((key) => {
       state.showTemplatePicker = false;
@@ -1924,6 +1939,43 @@ async function renderDashboardsView(root) {
 }
 
 /**
+ * Bir dashboard'u JSON dosyası olarak indirir (dosya biçimi dashboard_io.js'te). Görüntüleme yetkisi olan herkes dışa aktarabilir.
+ * Parametre id: dashboard kimliği.
+ */
+async function exportDashboardJson(id) {
+  try {
+    const dash = await api.getDashboard(id);
+    const text = JSON.stringify(DashboardIo.toExportObject(dash), null, 2);
+    triggerDownload(text, `${safeFilename(dash.name)}.superbi.json`, "application/json;charset=utf-8");
+  } catch (e) {
+    handleApiError(e, "Dashboard dışa aktarılamadı");
+  }
+}
+
+/**
+ * Seçilen JSON dosyasını doğrular ve yeni bir dashboard olarak kaydeder. Geçersiz dosyada sunucuya istek gitmez.
+ * Parametre file: File nesnesi.
+ */
+async function importDashboardFile(file) {
+  let parsed;
+  try {
+    parsed = DashboardIo.parseImport(await file.text());
+  } catch (e) {
+    toast(e.message || "Dosya okunamadı", "error");
+    return;
+  }
+  try {
+    await api.createDashboard(parsed.body);
+    toast(`"${parsed.body.name}" içe aktarıldı`, "success");
+    for (const w of parsed.warnings) toast(w, "info");
+    state.dashboards = await api.listDashboards();
+    renderView("dashboards");
+  } catch (e) {
+    handleApiError(e, "Dashboard içe aktarılamadı");
+  }
+}
+
+/**
  * Kayıtlı dashboard'ların tablosunu çizer. Her satırda 'Aç' (sunucudan çekip editörde açar) ve 'Sil' (onaydan sonra siler) düğmeleri vardır.
  * Parametre container = tablonun yazılacağı kutu.
  */
@@ -1940,6 +1992,8 @@ function renderDashList(container) {
     const openBtn = el("button", { class: "btn btn-sm" }, "Düzenle");
     const viewBtn = el("button", { class: "btn btn-sm" }, "Görüntüle");
     const delBtn = el("button", { class: "btn btn-sm btn-danger" }, "Sil");
+    const jsonBtn = el("button", { class: "btn btn-sm", title: "JSON dosyası olarak indir" }, "JSON");
+    jsonBtn.addEventListener("click", () => exportDashboardJson(d.dashboard_id));
     // Viewer yalnız Görüntüle kullanır; düzenleme ve silme editör ve admin'e açık.
     if (!SuperBIRole.canEditContent(state.role)) {
       openBtn.style.display = "none";
@@ -1959,7 +2013,7 @@ function renderDashList(container) {
     tbody.appendChild(el("tr", {}, [
       el("td", {}, d.name),
       el("td", {}, fmtDate(d.updated_at)),
-      el("td", { class: "row" }, [openBtn, viewBtn, delBtn]),
+      el("td", { class: "row" }, [openBtn, viewBtn, jsonBtn, delBtn]),
     ]));
   }
   table.appendChild(tbody);
@@ -2109,6 +2163,12 @@ function renderDashboardEditor(root) {
   // Klavye kısayolları — sadece dashboard editörü açıkken aktif
   // Tek referans (window.__dashKeyHandler): her çizimde öncekini kaldırıp yenisini ekleriz; Ctrl+Z birikip çoklu geri almaya yol açmaz.
   function onKeyDown(e) {
+    // Detay penceresi açıksa Esc yalnız onu kapatır (gösterim veya düzenleme kısayolları çalışmaz).
+    const drill = document.querySelector(".drill-overlay");
+    if (drill) {
+      if (e.key === "Escape") drill.remove();
+      return;
+    }
     // Input/textarea odakta ise kısayolları devreye alma
     if (!qs("#dash-canvas-page")) return; // editör ekranda değilse (başka görünüme geçildi) kısayol çalışmasın
     if (state.dashViewMode) {
@@ -2153,7 +2213,7 @@ function setWidgetConfig(obj, config) {
 }
 
 // Grafik olarak çizilebilen widget türleri (tablo ve metin bunun dışında, ayrı çizilir).
-const CHART_TYPES = new Set(["line", "area", "column", "bar", "scatter", "pie", "donut", "kpi", "map"]);
+const CHART_TYPES = new Set(["line", "area", "column", "bar", "scatter", "pie", "donut", "funnel", "kpi", "map"]);
 // Birden fazla seri (değer kolonu) destekleyen türler. Bunlarda 'valueCols' dizisi kullanılır; pie, donut, kpi ve map tek seri çizer.
 const MULTI_SERIES_TYPES = new Set(["line", "area", "column", "bar", "scatter"]);
 
@@ -2336,6 +2396,50 @@ function kpiValuePx(obj, bodyEl) {
   return Math.min(28, 14 + obj.h / 6);
 }
 
+// Etikete tıklanınca detay açılan grafik türleri (tek ya da çok seri etiketli olanlar).
+const DRILL_TYPES = new Set(["line", "area", "column", "bar", "pie", "donut", "funnel"]);
+
+/**
+ * Grafikte bir etikete tıklanınca o etiketin ham satırlarını (en fazla 100) bir pencerede gösterir.
+ * Sorgu, widget'ın veri ayarındaki veri setine/bağlantıya ve etiket kolonuna '=' filtresi ekler.
+ * Gruplu veri setlerinde (group_by) ham satır olmadığı için pencere bilgi mesajı gösterir.
+ * Parametreler: obj = widget; config = veri ayarı; label = tıklanan etiket metni.
+ */
+async function openDrillDetail(obj, config, label) {
+  if (!config || !config.labelCol) { toast("Bu grafikte etiket kolonu tanımlı değil", "error"); return; }
+  const overlay = el("div", { class: "drill-overlay" });
+  const closeBtn = el("button", { class: "btn btn-sm" }, "Kapat");
+  const content = el("div", { class: "muted small", style: "margin-top:10px" }, "Yükleniyor…");
+  const panel = el("div", { class: "drill-panel" }, [
+    el("div", { class: "drill-head" }, [el("strong", {}, `${obj.title || obj.type}: ${label}`), closeBtn]),
+    content,
+  ]);
+  overlay.appendChild(panel);
+  document.body.appendChild(overlay);
+  closeBtn.addEventListener("click", () => overlay.remove());
+  overlay.addEventListener("click", (e) => { if (e.target === overlay) overlay.remove(); });
+
+  try {
+    const base = await resolveQueryBase(config);
+    if (base.group_by && base.group_by.length) {
+      content.textContent = "Bu veri seti gruplu olduğu için ham satır gösterilemez.";
+      return;
+    }
+    const fields = { [config.labelCol]: "dim" };
+    if (config.valueCol) fields[config.valueCol] = "dim";
+    const filters = [...(base.filters || []), { table: base.base_table, column: config.labelCol, operator: "=", value: label }];
+    const res = await api.runQuery({ ...base, filters, fields, sample: 100, commit: false, mode: "memory" });
+    content.innerHTML = "";
+    content.appendChild(el("div", {}, `${res.rows.length} satır`));
+    const table = el("table", { style: "font-size:11px;margin-top:6px" });
+    table.appendChild(el("thead", {}, el("tr", {}, res.columns.map((c) => el("th", {}, c)))));
+    table.appendChild(el("tbody", {}, res.rows.map((row) => el("tr", {}, row.map((v) => el("td", {}, SuperBICellFormat.formatCell(v)))))));
+    content.appendChild(table);
+  } catch (e) {
+    content.textContent = "Detay alınamadı: " + (e.message || "");
+  }
+}
+
 /**
  * Bir widget'ı gövde kutusuna (bodyEl) çizer. Türüne göre farklı yollar izler:
  * - text: düzenlenebilir metin kutusu (sunucu sorgusu yok).
@@ -2459,6 +2563,11 @@ async function renderWidgetChart(obj, bodyEl) {
       // ECharts örneği 'dark' temasıyla ve canvas renderer ile açılır (SVG yerine canvas: çok veri için daha hızlı). Grafik kutusunun içine tam boyutlu bir div yerleştirilir.
       chart = window.echarts.init(chartDiv, "dark", { renderer: "canvas" });
       chartInstances.set(obj.id, chart);
+      if (DRILL_TYPES.has(obj.type)) {
+        chart.on("click", (p) => {
+          if (typeof p.name === "string" && p.name !== "") openDrillDetail(obj, config, p.name);
+        });
+      }
 
       // Seri renkleri bu sabit paletten sırayla alınır. Widget'ın kendi rengi (obj.color) bu grafiklerde seri renginde kullanılmaz; yalnız haritanın renk skalasında kullanılır.
       const palette = ["#378ADD", "#58c9a0", "#e5b93d", "#e5484d", "#9b6bd1", "#38b6d9"];
@@ -2518,6 +2627,17 @@ async function renderWidgetChart(obj, bodyEl) {
             radius: obj.type === "donut" ? ["40%", "70%"] : "70%",
             data: data.labels.map((l, i) => ({ name: l, value: data.values[i], itemStyle: { color: palette[i % palette.length] } })),
             label: { color: "#e6e8ec", fontSize: 9 },
+          }],
+        };
+      } else if (obj.type === "funnel") {
+        // Huni: tek seri, değerler büyükten küçüğe sıralanır. Etiket adı ve değer birlikte yazılır.
+        option = {
+          backgroundColor: "transparent",
+          tooltip: { trigger: "item", formatter: "{b}: {c}" },
+          series: [{
+            type: "funnel", sort: "descending", left: "4%", width: "58%", top: 8, bottom: 8,
+            label: { color: "#e6e8ec", fontSize: 10, formatter: "{b}: {c}" },
+            data: data.labels.map((l, i) => ({ name: l, value: data.values[i], itemStyle: { color: palette[i % palette.length] } })),
           }],
         };
       } else if (obj.type === "map") {
