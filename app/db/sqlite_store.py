@@ -225,6 +225,8 @@ class SQLiteStore:
         # Veri seti şema adı ve hesaplanmış alanlar (JSON). Eski satırlarda NULL kalır.
         self.add_column_if_missing("datasets", "schema_name", "TEXT")
         self.add_column_if_missing("datasets", "calculated_fields_json", "TEXT")
+        # Oturum sayacı: parola sıfırlanınca artar; eski token'larda 'tv' eşleşmez ve oturum düşer.
+        self.add_column_if_missing("users", "token_version", "INTEGER NOT NULL DEFAULT 0")
 
     # ------------------------------------------------------------------
     # Temel operasyonlar

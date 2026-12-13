@@ -75,7 +75,7 @@ def register(
         raise HTTPException(status_code=409, detail=str(e))
 
     # JWT token: kullanıcı kimliği, adı ve rolünü taşır. Tarayıcı çerezle, API istemcisi Authorization başlığıyla kullanır.
-    token = create_token(user.user_id, user.username, user.role)
+    token = create_token(user.user_id, user.username, user.role, user.token_version)
     _oturum_cerezi_yaz(response, token)
     return TokenResponse(access_token=token, role=user.role, user_id=user.user_id)
 
@@ -92,7 +92,7 @@ def login(
     if user is None:
         raise HTTPException(status_code=401, detail="Kullanıcı adı veya şifre hatalı")
 
-    token = create_token(user.user_id, user.username, user.role)
+    token = create_token(user.user_id, user.username, user.role, user.token_version)
     _oturum_cerezi_yaz(response, token)
     return TokenResponse(access_token=token, role=user.role, user_id=user.user_id)
 

@@ -119,6 +119,10 @@ def get_current_user(
     if kayit is None:
         raise HTTPException(status_code=401, detail="Kullanıcı bulunamadı",
                             headers={"WWW-Authenticate": "Bearer"})
+    # Parola sıfırlandıysa (oturum sürümü değiştiyse) eski token geçersizdir; kullanıcı yeniden giriş yapar.
+    if data.token_version != kayit.token_version:
+        raise HTTPException(status_code=401, detail="Oturum sona erdi, yeniden giriş yapın",
+                            headers={"WWW-Authenticate": "Bearer"})
     data.role = kayit.role
     return data
 
