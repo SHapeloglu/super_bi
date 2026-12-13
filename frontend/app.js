@@ -205,6 +205,7 @@ function logout() {
 function showAuthScreen() {
   qs("#auth-screen").style.display = "flex";
   qs("#app-shell").style.display = "none";
+  qs("#app-shell").classList.remove("gosterim-tam");
 }
 
 /**
@@ -243,6 +244,23 @@ function setDashboardHash(id) {
 /** Gösterim hash'i varsa temizler; adres çubuğu düz sayfa adresine döner. */
 function clearDashboardHash() {
   if (dashboardIdFromHash()) history.replaceState(null, "", `${location.pathname}${location.search}`);
+}
+
+/**
+ * Gösterim (tam ekran) modunda üst çubuğu gizler: sınıf #app-shell'e konur, görünüm CSS'te (.gosterim-tam) yönetilir.
+ * Yalnız dashboard görünümü, bir dashboard açıkken ve gösterim modundayken etkindir; aksi halde sınıf kaldırılır.
+ */
+function syncGosterimChrome() {
+  const active = !!(state.currentDashboard && state.dashViewMode && state.view === "dashboards");
+  qs("#app-shell").classList.toggle("gosterim-tam", active);
+}
+
+/** Gösterim modundan çıkar: dashboard kapanır, adres temizlenir ve liste açılır (üst çubuk geri gelir). */
+function exitGosterim() {
+  state.currentDashboard = null;
+  state.dashViewMode = false;
+  clearDashboardHash();
+  renderView("dashboards");
 }
 
 /**
@@ -344,6 +362,7 @@ function renderView(name) {
   widgetDataCache.clear();
 
   state.view = name;
+  syncGosterimChrome();
   qsa(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
   const root = qs("#view-root");
   root.innerHTML = "";
@@ -2069,12 +2088,23 @@ function renderDashboardEditor(root) {
   card.appendChild(body);
   root.appendChild(card);
 
+  // Gösterim modunda menü gizli; çıkış yolu olarak yüzen "Çık" düğmesi (Esc de çıkarır).
+  if (state.dashViewMode) {
+    const exitBtn = el("button", { class: "btn btn-ghost btn-sm gosterim-cik", title: "Gösterimden çık (Esc)" }, "Çık");
+    exitBtn.addEventListener("click", exitGosterim);
+    root.appendChild(exitBtn);
+  }
+
   // Klavye kısayolları — sadece dashboard editörü açıkken aktif
   // Tek referans (window.__dashKeyHandler): her çizimde öncekini kaldırıp yenisini ekleriz; Ctrl+Z birikip çoklu geri almaya yol açmaz.
   function onKeyDown(e) {
     // Input/textarea odakta ise kısayolları devreye alma
     if (!qs("#dash-canvas-page")) return; // editör ekranda değilse (başka görünüme geçildi) kısayol çalışmasın
-    if (state.dashViewMode) return; // gösterim modunda düzenleme kısayolları kapalı
+    if (state.dashViewMode) {
+      // Gösterim modunda yalnız Esc çalışır (çıkış); düzenleme kısayolları kapalı.
+      if (e.key === "Escape") exitGosterim();
+      return;
+    }
     const tag = document.activeElement?.tagName?.toLowerCase();
     if (tag === "input" || tag === "textarea" || tag === "select") return;
     if (e.ctrlKey && e.key === "z") { e.preventDefault(); undoDashboard(); }
