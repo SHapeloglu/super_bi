@@ -289,3 +289,6 @@ pre.sql-preview {
 .dash-view-mode .dash-widget-resize { display: none !important; }
 .dash-view-mode .dash-widget { cursor: default; }
 .dash-view-mode .dash-body { justify-content: center; }
+/* Yalnızca gösterim modunda görünen öğeler (ör. bağlantıyı kopyala). */
+.view-only { display: none; }
+.dash-view-mode .view-only { display: inline-block; }
