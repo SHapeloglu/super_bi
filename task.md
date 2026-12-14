@@ -7,7 +7,7 @@ Son güncelleme: 2026-11-09. Kaynak: 2026-10-24 yorum taraması, 2026-10-25 md b
 ### Eksikler (Superset karşılaştırması, 2026-12-14; ayrıntı backlog.md)
 - [ ] Yedek geri yükleme testi: haftalık geri yükleme denemesi ve `DATALENS_DB_ENCRYPTION_KEY` yedek yeri (backlog 3.4).
 - [ ] Şema migration tablosu: `add_column_if_missing` yerine sürüm tablosu ve sıralı migration (Faz 3.5).
-- [ ] Native dashboard filtreleri ve çapraz filtreleme: önce tasarım notu, kapsam kararı bekliyor.
+- [ ] Native dashboard filtreleri — kalan: çoklu seçim, çapraz filtreleme (Aşama 4), filtre değerlerinin kalıcılığı, join tablosu kolonlarında filtre, tarih ön ayarları. Tekil seçim, veri seti bağlı widget'lar ve tarih aralığı canlıda (2026-12-14, PR #50/#51/#53); ayrıntı `docs/NATIVE_FILTRELER_TASARIM.md` §11-12.
 - [ ] RLS kurallarının admin UI'da yönetimi.
 - [ ] Zamanlanmış CSV/XLSX raporları ve eşik uyarısı: SMTP sağlayıcısı kararı bekliyor. PNG sonra.
 - [ ] Semantik katman: kayıtlı ölçüler, filtre bağlamı, zaman karşılaştırması (Faz 2).
