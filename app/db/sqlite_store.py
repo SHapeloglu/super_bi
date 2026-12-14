@@ -227,6 +227,8 @@ class SQLiteStore:
         self.add_column_if_missing("datasets", "calculated_fields_json", "TEXT")
         # Oturum sayacı: parola sıfırlanınca artar; eski token'larda 'tv' eşleşmez ve oturum düşer.
         self.add_column_if_missing("users", "token_version", "INTEGER NOT NULL DEFAULT 0")
+        # Dashboard native filtreleri (JSON listesi). Eski dashboard satırlarında '[]' kalır.
+        self.add_column_if_missing("dashboards", "filters_json", "TEXT NOT NULL DEFAULT '[]'")
 
     # ------------------------------------------------------------------
     # Temel operasyonlar

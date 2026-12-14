@@ -59,5 +59,44 @@
     return { labels, seriesValues };
   }
 
-  return { AGG_FORMULA, MAX_GROUPS, isServerAgg, buildAggregateBody, readAggregateRows };
+  /**
+   * Bir widget'ın dashboard filtresine bağlanıp bağlanamayacağını söyler. Yalnız manuel bağlantı kullanan widget'lar,
+   * ve yalnız filtrenin kaynağıyla aynı bağlantı ve tablodaki widget'lar bağlanabilir (veri seti bağlı widget'lar MVP'de hariç).
+   */
+  function canBindFilter(config, filter) {
+    if (!config || config.datasetId) return false;
+    if (!filter || !filter.source) return false;
+    return config.conn_id === filter.source.conn_id && config.table === filter.source.table;
+  }
+
+  /**
+   * Bir widget için aktif filtrelerden FilterDef listesi üretir. Yalnız bağlı (filterBindings), bağlanabilir,
+   * değeri dolu filtreler girer. Koşul: kolon = filtrenin kaynak kolonu, operatör '='.
+   * Değer boş ("" / null / undefined) ise filtre uygulanmaz (filtre yok).
+   */
+  function buildFilterDefs(config, filters, values) {
+    const out = [];
+    if (!config || !config.filterBindings || !Array.isArray(filters)) return out;
+    for (const f of filters) {
+      if (!config.filterBindings[f.id]) continue;
+      if (!canBindFilter(config, f)) continue;
+      const v = values ? values[f.id] : undefined;
+      if (v === undefined || v === null || v === "") continue;
+      out.push({ table: config.table, column: f.source.column, operator: "=", value: v });
+    }
+    return out;
+  }
+
+  /**
+   * Widget ayarının kopyasına aktif filtre koşullarını 'extraFilters' olarak ekler. Kopya kaydedilmez; yalnız sorgu anında kullanılır.
+   */
+  function withFilters(config, filters, values) {
+    if (!config) return config;
+    return { ...config, extraFilters: buildFilterDefs(config, filters, values) };
+  }
+
+  return {
+    AGG_FORMULA, MAX_GROUPS, isServerAgg, buildAggregateBody, readAggregateRows,
+    canBindFilter, buildFilterDefs, withFilters,
+  };
 });

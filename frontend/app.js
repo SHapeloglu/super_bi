@@ -59,6 +59,10 @@ const state = {
 
   dashboards: [],
   currentDashboard: null,
+  // Native filtre değerleri (filtre id -> seçilen değer). Yalnız gösterim oturumunda tutulur; kaydedilmez.
+  dashFilterValues: {},
+  // Filtre seçenekleri önbelleği (kaynak anahtarına göre). Her dashboard açılışında temizlenir.
+  dashFilterOptions: {},
   dashZoom: 1,
   showTemplatePicker: false,
   selectedWidgetId: null,
@@ -277,6 +281,9 @@ async function openDashboard(id, viewMode, btn) {
   const run = async () => {
     try {
       state.currentDashboard = await api.getDashboard(id);
+      state.currentDashboard.filters = state.currentDashboard.filters || [];
+      state.dashFilterValues = {};
+      state.dashFilterOptions = {};
       state.dashViewMode = viewMode;
       state.selectedWidgetId = null;
       state.dashHistory = [];
@@ -1686,7 +1693,7 @@ function pxToMm(px) { return px / (PX_PER_MM * state.dashZoom); }
  * Boş yeni bir dashboard nesnesi döner. Varsayılan sayfa yatay A4 (297 x 210 mm), henüz kaydedilmemiş olduğu için dashboard_id null'dır.
  */
 function blankDashboard() {
-  return { dashboard_id: null, name: "Yeni Dashboard", scale: "a4l", page_w_mm: 297, page_h_mm: 210, objects: [] };
+  return { dashboard_id: null, name: "Yeni Dashboard", scale: "a4l", page_w_mm: 297, page_h_mm: 210, objects: [], filters: [] };
 }
 
 /* ---- Dashboard Yerleşim Şablonları ---- */
@@ -2028,6 +2035,173 @@ function renderDashList(container) {
  * Klavye: Ctrl+Z / Ctrl+Y, yalnız bir metin kutusu odakta değilken çalışır.
  * Parametre root = editörün ekleneceği kapsayıcı.
  */
+
+/* ---- Native dashboard filtreleri ---- */
+
+// Sunucudaki DASHBOARD_FILTER_MAX ile aynı olmalı (app/api/dashboard.py).
+const DASHBOARD_FILTER_MAX = 5;
+
+/**
+ * Düzenleme modunda filtre tanım alanını çizer: ad, bağlantı > tablo > kolon. Filtre kaydedilince gösterim çubuğunda seçenek olarak görünür.
+ * Filtre eklenebilir/silinebilir (en fazla DASHBOARD_FILTER_MAX). Gösterim modunda palet gizli olduğu için bu alan orada görünmez.
+ */
+function renderFilterDefinitions(container) {
+  const dash = state.currentDashboard;
+  const list = el("div", { class: "filter-def-list" });
+  const addBtn = el("button", { class: "btn btn-sm", style: "margin-top:4px" }, "+ Filtre ekle");
+  const draw = () => {
+    list.innerHTML = "";
+    dash.filters.forEach((f) => list.appendChild(filterDefCard(f, draw)));
+    addBtn.disabled = dash.filters.length >= DASHBOARD_FILTER_MAX;
+  };
+  addBtn.addEventListener("click", () => {
+    if (dash.filters.length >= DASHBOARD_FILTER_MAX) return;
+    dash.filters.push({
+      id: "f" + Math.random().toString(36).slice(2, 8),
+      label: `Filtre ${dash.filters.length + 1}`,
+      type: "select",
+      source: { conn_id: "", table: "", column: "" },
+    });
+    draw();
+  });
+  container.appendChild(el("label", {}, `Filtreler (en fazla ${DASHBOARD_FILTER_MAX})`));
+  container.appendChild(list);
+  container.appendChild(addBtn);
+  draw();
+}
+
+/**
+ * Tek bir filtrenin tanım kartı: ad, bağlantı, tablo, kolon ve silme. Bağlantı değişince tablo ve kolon sıfırlanır.
+ * onChange: kart listesini yeniden çizdirmek için (silme sonrası).
+ */
+function filterDefCard(f, onChange) {
+  const src = f.source;
+  const labelInput = el("input", { value: f.label, placeholder: "Filtre adı", maxlength: "100" });
+  labelInput.addEventListener("change", () => { f.label = labelInput.value.trim() || f.label; });
+
+  const connSel = el("select", {}, [el("option", { value: "" }, "Bağlantı seçin…"),
+    ...state.connections.map((c) => el("option", { value: c.conn_id, selected: c.conn_id === src.conn_id ? "selected" : null }, `${c.conn_id} (${c.database})`))]);
+  const tableSel = el("select", {}, [el("option", { value: "" }, "Önce bağlantı seçin")]);
+  const colSel = el("select", {}, [el("option", { value: "" }, "Önce tablo seçin")]);
+
+  const loadColumns = async (connId, table, selectedCol) => {
+    colSel.innerHTML = "";
+    colSel.appendChild(el("option", { value: "" }, "Yükleniyor…"));
+    try {
+      const res = await api.listColumns(connId, table);
+      colSel.innerHTML = "";
+      colSel.appendChild(el("option", { value: "" }, "Kolon seçin…"));
+      for (const c of res.columns || []) {
+        colSel.appendChild(el("option", { value: c.name, selected: c.name === selectedCol ? "selected" : null }, c.name));
+      }
+    } catch (e) { handleApiError(e, "Kolonlar alınamadı"); }
+  };
+  const loadTables = async (connId, selectedTable, selectedCol) => {
+    tableSel.innerHTML = "";
+    tableSel.appendChild(el("option", { value: "" }, "Yükleniyor…"));
+    try {
+      const res = await api.listTables(connId);
+      tableSel.innerHTML = "";
+      tableSel.appendChild(el("option", { value: "" }, "Tablo seçin…"));
+      for (const t of res.tables || []) {
+        tableSel.appendChild(el("option", { value: t, selected: t === selectedTable ? "selected" : null }, t));
+      }
+      if (selectedTable) await loadColumns(connId, selectedTable, selectedCol);
+    } catch (e) { handleApiError(e, "Tablolar alınamadı"); }
+  };
+
+  connSel.addEventListener("change", () => {
+    src.conn_id = connSel.value; src.table = ""; src.column = "";
+    if (src.conn_id) loadTables(src.conn_id, null, null);
+    else { tableSel.innerHTML = ""; tableSel.appendChild(el("option", { value: "" }, "Önce bağlantı seçin")); colSel.innerHTML = ""; colSel.appendChild(el("option", { value: "" }, "Önce tablo seçin")); }
+  });
+  tableSel.addEventListener("change", () => {
+    src.table = tableSel.value; src.column = "";
+    if (src.table) loadColumns(src.conn_id, src.table, null);
+  });
+  colSel.addEventListener("change", () => { src.column = colSel.value; });
+
+  if (src.conn_id) loadTables(src.conn_id, src.table, src.column);
+
+  const delBtn = el("button", { class: "btn btn-sm del-btn", title: "Filtreyi sil" }, "Sil");
+  delBtn.addEventListener("click", () => {
+    const dash = state.currentDashboard;
+    dash.filters = dash.filters.filter((x) => x !== f);
+    onChange();
+  });
+
+  return el("div", { class: "filter-def-card" }, [
+    el("div", {}, [el("label", { class: "small" }, "Ad"), labelInput]),
+    el("div", {}, [el("label", { class: "small" }, "Bağlantı"), connSel]),
+    el("div", {}, [el("label", { class: "small" }, "Tablo"), tableSel]),
+    el("div", {}, [el("label", { class: "small" }, "Kolon"), colSel]),
+    delBtn,
+  ]);
+}
+
+/**
+ * Gösterim modunda filtre çubuğunu çizer. Her filtre için bir seçim kutusu; seçenekler kaynak kolonun DISTINCT değerleridir.
+ * Değer değişince bağlı widget'lar yeniden sorgulanır (refreshFilteredWidgets). Tümü = filtre yok.
+ */
+function renderFilterBar() {
+  const dash = state.currentDashboard;
+  const bar = el("div", { class: "dash-filter-bar", id: "dash-filter-bar" });
+  for (const f of dash.filters) {
+    const sel = el("select", {}, [el("option", { value: "" }, "Yükleniyor…")]);
+    sel.disabled = true;
+    bar.appendChild(el("div", { class: "dash-filter-item" }, [el("label", { class: "small" }, f.label), sel]));
+    loadFilterOptions(f).then((values) => {
+      const cur = state.dashFilterValues[f.id];
+      sel.innerHTML = "";
+      sel.appendChild(el("option", { value: "" }, "Tümü"));
+      values.forEach((v, i) => sel.appendChild(el("option", { value: String(i), selected: v === cur ? "selected" : null }, String(v))));
+      sel.disabled = false;
+      sel.addEventListener("change", () => {
+        state.dashFilterValues[f.id] = sel.value === "" ? undefined : values[Number(sel.value)];
+        refreshFilteredWidgets();
+      });
+    }).catch((e) => {
+      sel.innerHTML = "";
+      sel.appendChild(el("option", { value: "" }, "Seçenek alınamadı"));
+      handleApiError(e, `${f.label} seçenekleri alınamadı`);
+    });
+  }
+  return bar;
+}
+
+/**
+ * Filtre kaynak kolonunun farklı (DISTINCT) değerlerini getirir. En fazla 200 değer; boş (null) değerler atılır.
+ * Önbellek anahtarı kaynağa göre tutulur, böylece filtre kaynağı değişince eski seçenekler kullanılmaz.
+ */
+async function loadFilterOptions(f) {
+  const key = `${f.source.conn_id}|${f.source.table}|${f.source.column}`;
+  if (state.dashFilterOptions[key]) return state.dashFilterOptions[key];
+  const col = f.source.column;
+  const res = await api.runQuery({
+    conn_id: f.source.conn_id, base_table: f.source.table, joins: [], filters: [],
+    fields: { [col]: "dim" }, group_by: [col], order_by: [], sample: 200, commit: false, mode: "memory",
+  });
+  const idx = res.columns.indexOf(col);
+  const values = res.rows.map((r) => r[idx]).filter((v) => v !== null && v !== undefined);
+  state.dashFilterOptions[key] = values;
+  return values;
+}
+
+/**
+ * Filtre değeri değişince yalnız filtre bağlı widget'ları yeniden çizer (ve yeniden sorgular). Bağlı olmayanlara dokunulmaz.
+ */
+function refreshFilteredWidgets() {
+  const dash = state.currentDashboard;
+  const canvasPage = qs("#dash-canvas-page");
+  if (!dash || !canvasPage) return;
+  for (const obj of dash.objects) {
+    const cfg = getWidgetConfig(obj);
+    if (!cfg || !cfg.filterBindings || !Object.keys(cfg.filterBindings).length) continue;
+    const node = canvasPage.querySelector(`[data-widget-id="${obj.id}"]`);
+    if (node) node.replaceWith(renderWidgetNode(obj, canvasPage));
+  }
+}
+
 function renderDashboardEditor(root) {
   const dash = state.currentDashboard;
   // Gösterim modunda (sade izleme) düzenleme öğeleri gizlenir; mod state.dashViewMode ile tutulur.
@@ -2081,9 +2255,12 @@ function renderDashboardEditor(root) {
   const saveBtn = el("button", { class: "btn btn-primary edit-only" }, dash.dashboard_id ? "Güncelle" : "Kaydet");
   saveBtn.addEventListener("click", () => withBusy(saveBtn, async () => {
     try {
+      const incomplete = dash.filters.find((f) => !f.label || !f.source.conn_id || !f.source.table || !f.source.column);
+      if (incomplete) { toast(`'${incomplete.label || "Filtre"}' için bağlantı, tablo ve kolon seçin`, "error"); return; }
       const body = {
         name: dash.name, scale: dash.scale, page_w_mm: dash.page_w_mm, page_h_mm: dash.page_h_mm,
         objects: dash.objects,
+        filters: dash.filters.map((f) => ({ id: f.id, label: f.label, type: "select", source: { conn_id: f.source.conn_id, table: f.source.table, column: f.source.column } })),
       };
       if (dash.dashboard_id) {
         await api.updateDashboard(dash.dashboard_id, body);
@@ -2124,6 +2301,9 @@ function renderDashboardEditor(root) {
     saveBtn, modeBtn, closeBtn,
   ]));
 
+  // Gösterim modunda filtre çubuğu (tanımlı filtre varsa)
+  if (state.dashViewMode && dash.filters && dash.filters.length) card.appendChild(renderFilterBar());
+
   // --- Gövde: palet + canvas ---
   const body = el("div", { class: "dash-body" });
 
@@ -2142,6 +2322,7 @@ function renderDashboardEditor(root) {
     });
     palette.appendChild(item);
   }
+  renderFilterDefinitions(palette);
   body.appendChild(palette);
 
   const canvasWrap = el("div", { class: "canvas-wrap" });
@@ -2214,6 +2395,14 @@ function setWidgetConfig(obj, config) {
   obj.query_id = JSON.stringify(config);
 }
 
+/**
+ * Sorgu anında kullanılan widget ayarı: kayıtlı ayar + aktif dashboard filtre koşulları (extraFilters). Kopya döner; kaydedilen ayar değişmez.
+ */
+function dashWidgetConfig(obj) {
+  const dash = state.currentDashboard;
+  return WidgetQuery.withFilters(getWidgetConfig(obj), (dash && dash.filters) || [], state.dashFilterValues);
+}
+
 // Grafik olarak çizilebilen widget türleri (tablo ve metin bunun dışında, ayrı çizilir).
 const CHART_TYPES = new Set(["line", "area", "column", "bar", "scatter", "pie", "donut", "funnel", "kpi", "map"]);
 // Birden fazla seri (değer kolonu) destekleyen türler. Bunlarda 'valueCols' dizisi kullanılır; pie, donut, kpi ve map tek seri çizer.
@@ -2253,7 +2442,7 @@ async function resolveQueryBase(config) {
       group_by: ds.group_by || [], order_by: ds.order_by || [],
     };
   }
-  return { conn_id: config.conn_id, base_table: config.table, joins: [], filters: [], group_by: [], order_by: [] };
+  return { conn_id: config.conn_id, base_table: config.table, joins: [], filters: [...(config.extraFilters || [])], group_by: [], order_by: [] };
 }
 
 /**
@@ -2476,7 +2665,7 @@ async function openDrillDetail(obj, config, label) {
  * Parametreler: obj = widget nesnesi; bodyEl = çizim kutusu öğesi.
  */
 async function renderWidgetChart(obj, bodyEl) {
-  const config = getWidgetConfig(obj);
+  const config = dashWidgetConfig(obj);
 
   // Metin widget'ı sorgu yapmaz: içeriği ve stilini (punto, renk, hizalama, kalınlık) doğrudan ayardan okur. İçerik text node olarak eklenir (HTML yorumlanmaz).
   if (obj.type === "text") {
@@ -3169,10 +3358,44 @@ function renderDataBindingSection(panel, obj) {
 
   if (obj.type === "table" || obj.type === "matrix") {
     renderTableDataBinding(panel, obj);
+    renderFilterBindings(panel, obj);
     return;
   }
 
   renderChartDataBinding(panel, obj);
+  renderFilterBindings(panel, obj);
+}
+
+/**
+ * Widget'ın dashboard filtrelerine bağlandığı kutuları çizer. Bağlanabilir olmayan filtreler (farklı bağlantı/tablo, veri seti) devre dışı ve nedeni yazılı gösterilir.
+ * Bağlama, widget ayarında filterBindings alanına yazılır ve widget yeniden çizilir.
+ */
+function renderFilterBindings(panel, obj) {
+  const dash = state.currentDashboard;
+  const filters = (dash && dash.filters) || [];
+  if (!filters.length) return;
+  const config = getWidgetConfig(obj) || {};
+  const box = el("div", { class: "filter-bind-box" }, [el("label", { class: "small" }, "Dashboard filtreleri")]);
+  for (const f of filters) {
+    const can = WidgetQuery.canBindFilter(config, f);
+    const bound = !!(config.filterBindings && config.filterBindings[f.id]);
+    const cb = el("input", { type: "checkbox" });
+    cb.checked = can && bound;
+    cb.disabled = !can;
+    cb.addEventListener("change", () => {
+      const current = getWidgetConfig(obj) || {};
+      const bindings = { ...(current.filterBindings || {}) };
+      if (cb.checked) bindings[f.id] = true; else delete bindings[f.id];
+      setWidgetConfig(obj, { ...current, filterBindings: bindings });
+      rerenderWidget(obj.id);
+    });
+    let hint = "";
+    if (config.datasetId) hint = " (veri seti bağlı widget bağlanamaz)";
+    else if (!config.conn_id || !config.table) hint = " (önce veri bağlayın)";
+    else if (!can) hint = ` (${f.source.table} tablosu için; bu widget başka tablo)`;
+    box.appendChild(el("label", { class: "small filter-bind-row" }, [cb, ` ${f.label}${hint}`]));
+  }
+  panel.appendChild(box);
 }
 
 /**

@@ -19,6 +19,8 @@
   ]);
   const MAX_OBJECTS = 500;
   const MAX_NAME = 200;
+  const MAX_FILTERS = 5;
+  const FILTER_ID_RE = /^[A-Za-z0-9_-]{1,32}$/;
 
   /**
    * Dashboard nesnesini dışa aktarım biçimine çevirir. Yalnız kalıcı alanlar alınır (dashboard_id ve geçici alanlar atılır).
@@ -43,7 +45,34 @@
         query_id: o.query_id ?? null,
         color: o.color || "#378ADD",
       })),
+      filters: (dash.filters || []).map((f) => ({
+        id: String(f.id), label: String(f.label), type: "select",
+        source: { conn_id: String(f.source.conn_id), table: String(f.source.table), column: String(f.source.column) },
+      })),
     };
+  }
+
+  /**
+   * Dosyadaki filtre listesini doğrular (en fazla 5, benzersiz kimlik, ad ve kaynak alanları dolu). Eski dosyalarda 'filters' yoktur: boş liste döner.
+   * Geçersizse Error fırlatır (Türkçe mesaj).
+   */
+  function parseFilters(raw) {
+    if (raw === undefined || raw === null) return [];
+    if (!Array.isArray(raw)) throw new Error("Filtre listesi geçersiz");
+    if (raw.length > MAX_FILTERS) throw new Error(`En fazla ${MAX_FILTERS} filtre içe aktarılabilir`);
+    const ids = new Set();
+    return raw.map((f, i) => {
+      if (!f || typeof f !== "object") throw new Error(`${i + 1}. filtre geçersiz`);
+      if (typeof f.id !== "string" || !FILTER_ID_RE.test(f.id)) throw new Error(`${i + 1}. filtre kimliği geçersiz`);
+      if (ids.has(f.id)) throw new Error(`Yinelenen filtre kimliği: ${f.id}`);
+      ids.add(f.id);
+      const label = typeof f.label === "string" ? f.label.trim().slice(0, 100) : "";
+      if (!label) throw new Error(`${i + 1}. filtre adı eksik`);
+      const src = f.source || {};
+      const ok = (v) => typeof v === "string" && v.length > 0 && v.length <= 200;
+      if (!ok(src.conn_id) || !ok(src.table) || !ok(src.column)) throw new Error(`${i + 1}. filtre kaynağı eksik`);
+      return { id: f.id, label, type: "select", source: { conn_id: src.conn_id, table: src.table, column: src.column } };
+    });
   }
 
   function isFiniteNumber(v) {
@@ -103,7 +132,10 @@
       };
     });
 
+    const filters = parseFilters(data.filters);
+
     const warnings = [];
+    if (filters.length) warnings.push("Filtre bağlantıları bu sunucuda farklı olabilir; filtre seçenekleri gelmezse bağlantıyı yeniden seçin.");
     if (objects.some((o) => o.query_id)) {
       warnings.push("Veri bağlantıları bu sunucuda farklı olabilir; grafikler veri çekemezse bağlantıyı yeniden seçin.");
     }
@@ -115,6 +147,7 @@
         page_w_mm: w,
         page_h_mm: h,
         objects,
+        filters,
       },
       warnings,
     };
