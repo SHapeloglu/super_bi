@@ -92,4 +92,26 @@ check("date_range: bağlı olmayan widget'a uygulanmaz", () => {
   assert.deepStrictEqual(WQ.buildFilterDefs(bound, [dr], { d1: { from: "2024-01-01", to: "2024-01-31" } }), []);
 });
 
+const ms = { id: "m1", label: "Bölge", type: "multi_select", source: { conn_id: "c1", table: "satis", column: "bolge" } };
+const msCfg = { ...bound, filterBindings: { m1: true } };
+check("multi_select: seçili değerler tek IN koşulu olur", () => {
+  assert.deepStrictEqual(WQ.buildFilterDefs(msCfg, [ms], { m1: ["Kuzey", "Güney"] }),
+    [{ table: "satis", column: "bolge", operator: "IN", value: ["Kuzey", "Güney"] }]);
+});
+check("multi_select: boş dizi, null öğe ve dizi olmayan değer yok sayılır", () => {
+  assert.deepStrictEqual(WQ.buildFilterDefs(msCfg, [ms], { m1: [] }), []);
+  assert.deepStrictEqual(WQ.buildFilterDefs(msCfg, [ms], { m1: [null, ""] }), []);
+  assert.deepStrictEqual(WQ.buildFilterDefs(msCfg, [ms], { m1: "Kuzey" }), []);
+  assert.deepStrictEqual(WQ.buildFilterDefs(msCfg, [ms], { m1: ["Kuzey", null] }),
+    [{ table: "satis", column: "bolge", operator: "IN", value: ["Kuzey"] }]);
+});
+check("multi_select: sayısal 0 değeri korunur", () => {
+  const numMs = { ...ms, source: { ...ms.source, column: "yil" } };
+  assert.deepStrictEqual(WQ.buildFilterDefs(msCfg, [numMs], { m1: [0, 2024] }),
+    [{ table: "satis", column: "yil", operator: "IN", value: [0, 2024] }]);
+});
+check("multi_select: bağlı olmayan widget'a uygulanmaz", () => {
+  assert.deepStrictEqual(WQ.buildFilterDefs(bound, [ms], { m1: ["Kuzey"] }), []);
+});
+
 console.log(`\n${n} kontrol geçti`);

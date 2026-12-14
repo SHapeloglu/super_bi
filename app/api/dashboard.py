@@ -56,8 +56,8 @@ class DashboardFilterIn(BaseModel):
     """Dashboard filtresi. id widget bağlamalarında (filterBindings) anahtar olarak kullanılır."""
     id:     str = Field(max_length=32)
     label:  str = Field(min_length=1, max_length=100)
-    # select: tekil seçim; date_range: tarih aralığı (başlangıç/bitiş).
-    type:   Literal["select", "date_range"] = "select"
+    # select: tekil seçim; multi_select: çoklu seçim (IN); date_range: tarih aralığı (başlangıç/bitiş).
+    type:   Literal["select", "multi_select", "date_range"] = "select"
     source: DashboardFilterSourceIn
 
     @field_validator("id")

@@ -327,3 +327,8 @@ pre.sql-preview {
 .filter-bind-row { display: flex; align-items: center; gap: 6px; }
 .dash-filter-range { display: flex; align-items: center; gap: 6px; }
 .dash-filter-range input { min-width: 130px; }
+.dash-filter-multi { position: relative; min-width: 160px; }
+.dash-filter-multi > summary { cursor: pointer; padding: 4px 8px; border: 1px solid var(--border, #ccc); border-radius: 4px; background: var(--bg, #fff); list-style: none; }
+.dash-filter-multi[open] > summary { border-color: #378ADD; }
+.dash-filter-multi-list { position: absolute; z-index: 20; top: 100%; left: 0; min-width: 100%; max-height: 240px; overflow: auto; padding: 4px; border: 1px solid var(--border, #ccc); border-radius: 4px; background: var(--bg, #fff); box-shadow: 0 4px 12px rgba(0,0,0,.15); }
+.dash-filter-multi-opt { display: flex; align-items: center; gap: 6px; padding: 2px 4px; white-space: nowrap; cursor: pointer; }

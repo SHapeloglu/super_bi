@@ -91,6 +91,11 @@ def t_api_tarih_araligi_turu_gecerli():
     assert d.filters[0].type == "date_range"
 
 
+def t_api_coklu_secim_turu_gecerli():
+    d = DashboardIn(name="x", filters=[_filter(1, type="multi_select")])
+    assert d.filters[0].type == "multi_select"
+
+
 def t_api_varsayilan_bos():
     assert DashboardIn(name="x").filters == []
 

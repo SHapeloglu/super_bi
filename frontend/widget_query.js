@@ -115,6 +115,14 @@
         if (upper) out.push({ table, column: f.source.column, operator: "<", value: upper });
         continue;
       }
+      if (f.type === "multi_select") {
+        // Değer: seçili değerler dizisi. Boş dizi = filtre yok; null/undefined öğeler atılır (IN listesi NULL kabul etmez).
+        if (!Array.isArray(v)) continue;
+        const list = v.filter((x) => x !== null && x !== undefined && x !== "");
+        if (!list.length) continue;
+        out.push({ table, column: f.source.column, operator: "IN", value: list });
+        continue;
+      }
       out.push({ table, column: f.source.column, operator: "=", value: v });
     }
     return out;
