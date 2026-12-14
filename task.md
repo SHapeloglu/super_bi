@@ -1,6 +1,6 @@
 # task.md — SuperBI Görevler
 
-Son güncelleme: 2026-11-09. Kaynak: 2026-10-24 yorum taraması, 2026-10-25 md birleştirmesi, 2026-11-08/09 güvenlik fazı ve release. Bu dosyadaki tarih çelişkileri (eski kayıtlarda) düzeltilmedi; güncel durum en yeni bölümdedir.
+Son güncelleme: 2026-12-14. Kaynak: 2026-10-24 yorum taraması, 2026-10-25 md birleştirmesi, 2026-11-08/09 güvenlik fazı ve release. Bu dosyadaki tarih çelişkileri (eski kayıtlarda) düzeltilmedi; güncel durum en yeni bölümdedir.
 
 ## 🔜 Sıradaki
 
@@ -16,6 +16,10 @@ Son güncelleme: 2026-11-09. Kaynak: 2026-10-24 yorum taraması, 2026-10-25 md b
 - [ ] README ve belgelerde yeni özellikler (XLSX, JSON aktarımı, huni, drill-down).
 
 ### Güvenlik ve yetki (2026-11-09 açık kalanlar)
+- [x] Güvenlik sertleştirme (2026-12-14, `session.md` aynı tarih): formül `:` enjeksiyonu, giriş hız sınırı + kullanıcı adı zamanlama düzeltmesi, akış bloklaması, önbellek üst sınırı, nginx güvenlik başlıkları, `/api/auth/login` istek sınırı. Canlıda.
+- [ ] CSP: `Content-Security-Policy-Report-Only` ihlalleri kontrol edilip `enforce`a geçilecek (nginx `snippets/superbi-security-headers.conf`).
+- [ ] HSTS `max-age` 86400 → 31536000 (birkaç gün izlendikten sonra).
+- [ ] Sunucudaki `main`'in 2026-12-14 12:13'te `pull --ff-only` ile ilerlemesinin kaynağı doğrulanacak (cron/timer/hook bulunamadı).
 - [x] Frontend `schema_name` ve `calculated_fields` gönderiyor (`dataset_payload.js`, 2026-11-09).
 - [x] Paylaşılan veri seti senaryosu (2026-11-25, yerel API): alıcı paylaşılan listeyi görüyor; izinli tablo kolonu 200, izinsiz tablo kolonu ve şema listesi 404; izinli tablo üzerinde veri seti kurulup çalıştı (200); izinsiz tablo ile veri seti 403. Tarayıcı (widget UI) testi hâlâ açık.
 - [x] Viewer UI: bağlantı formu ve yetkisiz düğmeler gizlendi (`role_gating.js`, 2026-11-09).

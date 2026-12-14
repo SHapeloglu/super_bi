@@ -208,3 +208,21 @@ Kayıtlar tarih sırasıyla (eskiden yeniye). Eski `docs/SESSION.md` kayıtları
 - CI (PR #30): MSSQL SA parolası `DL_IT_MSSQL_SA_PASSWORD` GitHub Secret'a taşındı; `ci.yml` ve `test_mssql.py` açık metinden arındı. Manuel heavy çalıştırma (MSSQL + Oracle) secret ile başarılı. Yerel compose varsayılanı bilinçli kaldı; parola git geçmişinde duruyor.
 - Temizlik: eski `/root/superbi/backend/sbx` kopyası silinmedi, `/root/yedekler/superbi-eski-sbx-20261130/` altında arşivlendi (canlı derleyiciyle 213 satır fark).
 - Açık: eski iki test bağlantısının (`e03988d1`, `894d2704`) silinmesi; görev notundaki üç koşuldan (veri sahiplerine bilgi, yedek, Oracle/MSSQL kaynak kararı) yedek hazır, diğer ikisi bekliyor.
+
+## 2026-12-14 — Güvenlik sertleştirme (deploy + nginx)
+
+**Tamamlandı:**
+- Formül `:` enjeksiyonu kapatıldı: formül metin sabitindeki `:` kaçırılıyor (`sql_builder.py`); SQLAlchemy `text()` bunu bağlama parametresi sanıp değeri sabitin içine yerleştiriyordu. Testler: `tests/security/test_formula_colon_injection.py`.
+- Giriş koruması: `app/auth/login_limiter.py` — (IP + kullanıcı adı) başına 5, IP başına 20 başarısız deneme / 15 dk, 429 + Retry-After. Kullanıcı yoksa da scrypt çalışıyor (zamanlama sızıntısı kapandı). `X-Real-IP` yalnız yerel/özel eşten kabul edilir. Testler: `test_login_throttle.py`.
+- Akış sorgusu senkron yapıldı (`stream_execute`, `stream_query`): async üreteç içindeki senkron DB çağrısı olay döngüsünü bloke ediyordu (yerel yeniden üretimde 2,04 sn gecikme, düzeltmeyle 0,01 sn).
+- Sorgu önbelleği: üst sınır `DATALENS_CACHE_MAX_ENTRIES` (varsayılan 200), süresi dolanlar yazımda silinir. Testler: `test_stream_and_cache.py`.
+- `decrypt_password` hataları loglanıyor (parola yazılmadan).
+- Deploy (2026-12-14 12:13): sunucu yedeği `/root/yedekler/predeploy-20261214-1213`, imaj etiketi `superbi:pre-security-20261214-1213`. Patch md5 doğrulamasıyla aktarıldı; `docker compose up -d --build`; sağlık ve giriş sınırı doğrulandı.
+- nginx (2026-12-14 12:19): yedek `/root/yedekler/nginx-20261214-1219`. `conf.d/superbi-ratelimit.conf` (zone superbi_login 10r/dk), `snippets/superbi-security-headers.conf` (HSTS max-age=86400, X-Frame-Options DENY, nosniff, Referrer-Policy, CSP Report-Only), `sites-enabled/superbi` (`server_tokens off`, `/api/auth/login` limit_req). `nginx -t` ve reload yapıldı.
+- Birleştirme: fix dalı `origin/main` (16da7f3, çoklu seçim PR #54/#55) üzerine merge edildi (`d078a91`); GitHub `main` ve sunucu `main` `d078a91`e fast-forward. Uygulama kodu deploy edilenle birebir aynı.
+
+**Açık:**
+- CSP Report-Only: tarayıcı konsolunda ihlal kontrolü yapılıp `enforce` kararı verilecek.
+- HSTS `max-age` birkaç gün sonra artırılabilir (şu an 86400).
+- Sunucudaki `main`, 12:13:15'te `pull --ff-only` ile ilerlemişti; cron/timer/hook bulunamadı. Elle çalıştırıldığı varsayılıyor, doğrulanmadı.
+- Push/merge yalnız kod için yapıldı; bu kayıt dosyaları `fix/guvenlik-sertlestirme` dalında ve henüz `main`de değil.
