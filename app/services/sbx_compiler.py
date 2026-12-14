@@ -276,9 +276,25 @@ def compile_sbx(expression_text: str, dialect: str = "oracle") -> str:
         if isinstance(orig, SBXError):
             raise orig
         raise SBXError(f"İfade derlenemedi: {orig}")
+    # Kolon adları tırnaklanır: tırnaksız üretim PostgreSQL'de karma harfli ("Fiyat") ve rezerve
+    # adlarda ("order") bozulur. Oracle'da platformun quote_identifier kuralı gereği büyük harf kullanılır.
+    sql_exp = _quote_columns(sql_exp, dialect)
     if dialect == "oracle":
         sql_exp = _oracle_datediff(sql_exp)
     return sql_exp.sql(dialect=dialect)
+
+
+def _quote_columns(tree, dialect: str):
+    """Ağaçtaki her kolon referansını tırnaklı tanımlayıcıya çevirir (Oracle: büyük harf)."""
+    upper = dialect == "oracle"
+
+    def _repl(node):
+        if isinstance(node, exp.Column) and node.name:
+            name = node.name.upper() if upper else node.name
+            return exp.column(name, quoted=True)
+        return node
+
+    return tree.transform(_repl)
 
 
 def _oracle_datediff(tree):
