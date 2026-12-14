@@ -78,6 +78,8 @@ class Dashboard:
     page_w_mm:    float           = 297.0
     page_h_mm:    float           = 210.0
     objects:      list[DashboardObj] = field(default_factory=list)
+    # Native dashboard filtreleri (tekil seçim). Her biri: {id, label, type, source:{conn_id, table, column}}.
+    filters:      list[dict]      = field(default_factory=list)
     created_at:   Optional[str]   = None
     updated_at:   Optional[str]   = None
 
@@ -284,17 +286,19 @@ class DashboardRepository:
         """
         self._s.execute("""
             INSERT INTO dashboards
-              (dashboard_id, owner_id, name, scale, page_w_mm, page_h_mm, layout_json, created_at, updated_at)
-            VALUES (:id,:owner,:name,:scale,:pw,:ph,:layout,:now,:now)
+              (dashboard_id, owner_id, name, scale, page_w_mm, page_h_mm, layout_json, filters_json, created_at, updated_at)
+            VALUES (:id,:owner,:name,:scale,:pw,:ph,:layout,:filters,:now,:now)
             ON CONFLICT(dashboard_id) DO UPDATE SET
               name=excluded.name, scale=excluded.scale,
               page_w_mm=excluded.page_w_mm, page_h_mm=excluded.page_h_mm,
-              layout_json=excluded.layout_json, updated_at=excluded.updated_at
+              layout_json=excluded.layout_json, filters_json=excluded.filters_json,
+              updated_at=excluded.updated_at
         """, {
             "id": dash.dashboard_id, "owner": dash.owner_id, "name": dash.name,
             "scale": dash.scale, "pw": dash.page_w_mm, "ph": dash.page_h_mm,
             # Grafik objeleri JSON metnine çevrilir. ensure_ascii=False Türkçe karakterlerin bozulmasını önler.
             "layout": json.dumps([asdict(o) for o in dash.objects], ensure_ascii=False),
+            "filters": json.dumps(dash.filters, ensure_ascii=False),
             "now": _now(),
         })
 
@@ -372,7 +376,9 @@ def _row_to_dash(row: "sqlite3.Row") -> Dashboard:
         owner_id=row["owner_id"] if "owner_id" in row.keys() else "anonymous",
         name=row["name"], scale=row["scale"],
         page_w_mm=row["page_w_mm"], page_h_mm=row["page_h_mm"],
-        objects=objs, created_at=row["created_at"], updated_at=row["updated_at"],
+        objects=objs,
+        filters=json.loads(row["filters_json"] or "[]") if "filters_json" in row.keys() else [],
+        created_at=row["created_at"], updated_at=row["updated_at"],
     )
 
 

@@ -316,3 +316,12 @@ pre.sql-preview {
 .drill-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center; z-index: 200; }
 .drill-panel { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; max-width: 90vw; max-height: 80vh; overflow: auto; min-width: 320px; }
 .drill-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+
+/* Native dashboard filtreleri: gösterim çubuğu, tanım kartları ve widget bağlama kutuları */
+.dash-filter-bar { display: flex; flex-wrap: wrap; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+.dash-filter-item { display: flex; flex-direction: column; min-width: 160px; }
+.dash-filter-item select { min-width: 160px; }
+.filter-def-card { border: 1px solid var(--border); border-radius: 6px; padding: 6px; margin-bottom: 6px; display: flex; flex-direction: column; gap: 4px; }
+.filter-def-card select, .filter-def-card input { width: 100%; }
+.filter-bind-box { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.filter-bind-row { display: flex; align-items: center; gap: 6px; }

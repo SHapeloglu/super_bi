@@ -2,10 +2,11 @@
 Admin tüm dashboard'ları görebilir; diğer kullanıcılar sadece kendininkileri.
 Veri katmanı: app.core.repository.DashboardRepository. Kimlik: app.deps.get_current_user.
 """
+import re
 import uuid
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
-from typing import Optional
+from pydantic import BaseModel, Field, field_validator
+from typing import Literal, Optional
 
 from app.core.repository import Dashboard, DashboardObj, DashboardRepository
 from app.deps import get_dash_repo, get_current_user, require_role, get_share_repo
@@ -39,14 +40,50 @@ class DashboardObjIn(BaseModel):
     color:    str             = "#378ADD"
 
 
+# Dashboard başına en fazla filtre sayısı (native filtreler, MVP sınırı).
+DASHBOARD_FILTER_MAX = 5
+_FILTER_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
+
+
+class DashboardFilterSourceIn(BaseModel):
+    """Filtrenin değer kaynağı: bağlantı, tablo ve kolon (seçenekler bu kolonun DISTINCT değerlerinden gelir)."""
+    conn_id: str = Field(min_length=1, max_length=64)
+    table:   str = Field(min_length=1, max_length=200)
+    column:  str = Field(min_length=1, max_length=200)
+
+
+class DashboardFilterIn(BaseModel):
+    """Dashboard filtresi. id widget bağlamalarında (filterBindings) anahtar olarak kullanılır."""
+    id:     str = Field(max_length=32)
+    label:  str = Field(min_length=1, max_length=100)
+    type:   Literal["select"] = "select"
+    source: DashboardFilterSourceIn
+
+    @field_validator("id")
+    @classmethod
+    def _id_format(cls, v: str) -> str:
+        if not _FILTER_ID_RE.match(v):
+            raise ValueError("Geçersiz filtre kimliği (harf, rakam, '-' ve '_'; en fazla 32 karakter)")
+        return v
+
+
 class DashboardIn(BaseModel):
-    """Dashboard oluşturma / güncelleme isteği: ad, sayfa boyutu ve grafik objeleri listesi."""
+    """Dashboard oluşturma / güncelleme isteği: ad, sayfa boyutu, grafik objeleri ve filtreler."""
     name:      str
     # Sayfa boyutu adı; a4l = A4 yatay (297 x 210 mm).
     scale:     str   = "a4l"
     page_w_mm: float = 297.0
     page_h_mm: float = 210.0
     objects:   list[DashboardObjIn] = []
+    filters:   list[DashboardFilterIn] = Field(default_factory=list, max_length=DASHBOARD_FILTER_MAX)
+
+    @field_validator("filters")
+    @classmethod
+    def _unique_filter_ids(cls, v: list[DashboardFilterIn]) -> list[DashboardFilterIn]:
+        ids = [f.id for f in v]
+        if len(set(ids)) != len(ids):
+            raise ValueError("Filtre kimlikleri benzersiz olmalı")
+        return v
 
 
 @router.post("", status_code=201)
@@ -66,6 +103,7 @@ def create_dashboard(
         scale=body.scale, page_w_mm=body.page_w_mm, page_h_mm=body.page_h_mm,
         # Gelen istek modelleri (DashboardObjIn) iç veri modeline (DashboardObj) çevrilir.
         objects=[DashboardObj(**o.model_dump()) for o in body.objects],
+        filters=[f.model_dump() for f in body.filters],
     )
     repo.save(dash)
     return {"dashboard_id": dash_id, "name": dash.name, "msg": "Kaydedildi"}
@@ -94,6 +132,7 @@ def update_dashboard(
         dashboard_id=dashboard_id, owner_id=existing.owner_id, name=body.name,
         scale=body.scale, page_w_mm=body.page_w_mm, page_h_mm=body.page_h_mm,
         objects=[DashboardObj(**o.model_dump()) for o in body.objects],
+        filters=[f.model_dump() for f in body.filters],
     )
     repo.save(dash)
     return {"dashboard_id": dashboard_id, "msg": "Güncellendi"}

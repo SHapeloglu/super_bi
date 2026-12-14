@@ -88,3 +88,15 @@ Bağlama, filtrenin kolonunun widget'ın tablosunda olması gerekir; değilse ba
 2. **Çapraz filtreleme MVP'de mi?** Önerim: hayır, aşama 4.
 3. **Aşama 0 önceliği:** Önce SQL toplama düzeltmesi (önerim: evet, filtre öncesi zorunlu). Bu tek başına mevcut KPI doğruluğunu da iyileştirir.
 4. **Filtre değerlerinin kalıcılığı:** MVP'de yok (önerim); istenirse ikinci sürüm.
+
+## 11. Uygulama notu — Aşama 1 (2026-12-14)
+
+Bu bölüm gerçekleşen hali ve tasarımdan sapmaları kayda geçirir.
+
+- **Yapılan:** `dashboards.filters_json` kolonu (migration), API'de `filters` alanı (en fazla 5, benzersiz kimlik, yalnız `select` türü), düzenleme modunda filtre tanımı (bağlantı > tablo > kolon), widget ayarında "Dashboard filtreleri" bağlama kutuları, gösterim modunda filtre çubuğu (seçenekler DISTINCT, en fazla 200 değer), dashboard JSON dışa/içe aktarımında filtreler.
+- **Sapma 1 — bağlama biçimi:** `filterBindings` alanı `{f1: <kolon>}` yerine `{f1: true}` olarak tutulur. Filtrenin kolonu her zaman kendi kaynak kolonudur; widget ile aynı bağlantı ve tablo şartı aranır (`canBindFilter`). Kolon-eşleme UI'ı ikinci sürüme bırakıldı.
+- **Sapma 2 — veri seti bağlı widget'lar:** Veri setiyle çalışan widget'lar MVP'de bağlanamaz (tablo kaynağı istemci tarafında bilinmiyor). Kutu devre dışı ve nedeni yazılı gösterilir.
+- **Sapma 3 — geri al:** Filtre tanımı değişiklikleri Ctrl+Z geçmişine girmez (geçmiş yalnız widget nesnelerini izler). Widget bağlama değişiklikleri geçmişe girer.
+- **Sorgu:** Aktif filtre koşulları `resolveQueryBase` üzerinden `filters` listesine eklenir (kayıtlı ayara yazılmaz). Bu sayede KPI/grafik toplama, tablo ve drill-down aynı koşulu kullanır.
+- **Doğrulama:** `tests/frontend/widget_filters.test.js` (10), `tests/frontend/dashboard_io_filters.test.js` (7), `tests/unit/test_dashboard_filters.py` (7); e2e: gösterimde filtre seçimi (yalnız bağlı KPI değişir, "Tümü" ile geri döner) ve düzenlemede tanım + bağlama + kaydetme.
+- **Kalan (Aşama 2+):** tarih aralığı filtresi, çoklu seçim, veri seti bağlı widget'lar, çapraz filtreleme, filtre değerlerinin kalıcılığı.
