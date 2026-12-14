@@ -336,6 +336,9 @@ class DatasetRunIn(BaseModel):
     sample: int = Field(default=100, ge=1, le=100_000)
     mode:   Literal["live", "memory"] = "memory"
     fields: Optional[dict[str, str]] = None
+    # Dashboard filtreleri (widget'tan). Yalnız veri setinin ana tablosundaki kolonlara uygulanır ve
+    # veri setinin kendi filtrelerine EKLENİR; onları ya da RLS'i atlayamaz (yalnız daraltır).
+    filters: list[FilterDef] = Field(default_factory=list, max_length=5)
 
 
 def _resolve_fields(requested: dict, allowed: dict) -> dict:
@@ -408,6 +411,11 @@ def run_dataset(
         owner = SimpleNamespace(user_id=ds.owner_id, role="viewer")
         engine, meta = resolve_connection_engine(ds.conn_id, owner, registry, conn_repo)
 
+    # Dashboard filtreleri yalnız ana tablo üzerinde geçerlidir; başka tablo istenirse reddedilir.
+    for f in body.filters:
+        if f.table != ds.base_table:
+            raise HTTPException(status_code=400, detail="Filtre veri setinin ana tablosunda olmalı")
+
     # Satır bazlı güvenlik: admin dışındaki herkes (sahip dahil) kuralların altındadır.
     rls_filters = []
     if current.role != "admin":
@@ -423,7 +431,7 @@ def run_dataset(
             base_table=ds.base_table,
             fields=fields,
             joins=[JoinDef(**j) for j in ds.joins],
-            filters=[FilterDef(**f) for f in ds.filters] + [FilterDef(**f) for f in rls_filters],
+            filters=[FilterDef(**f) for f in ds.filters] + list(body.filters) + [FilterDef(**f) for f in rls_filters],
             group_by=ds.group_by,
             order_by=ds.order_by,
             limit=body.sample,

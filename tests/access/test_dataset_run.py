@@ -164,6 +164,39 @@ def test_noktali_anahtar_cıplak_kolon_adiyla_eslesir():
     assert "orders" in sql and "id" in sql and "tutar" not in sql, sql
 
 
+def test_dashboard_filtresi_sorguya_eklenir():
+    """Widget filtresi (ana tablo) WHERE'e eklenir; veri setinin kendi filtresi de korunur."""
+    dr, sr = _setup_iki_kolon()
+    ex, calls = _Exec(), []
+    _patch_engine(calls)
+    body = ds_api.DatasetRunIn(sample=10, filters=[
+        {"table": "sales", "column": "id", "operator": "=", "value": 7}])
+    ds_api.run_dataset("d2", body, current=_u("other"), repo=dr, shares=sr,
+                       registry=None, conn_repo=None, executor=ex, rls_repo=RuleRepository(dr._s), attr_repo=AttributeRepository(dr._s))
+    sql = ex.calls[-1]["sql"]
+    assert "WHERE" in sql and "id" in sql, sql
+    assert 7 in ex.calls[-1]["params"].values(), ex.calls[-1]["params"]
+
+
+def test_baska_tablo_filtresi_reddedilir():
+    dr, sr = _setup_iki_kolon()
+    ex, calls = _Exec(), []
+    _patch_engine(calls)
+    body = ds_api.DatasetRunIn(sample=10, filters=[
+        {"table": "users", "column": "id", "operator": "=", "value": 1}])
+    assert _status(lambda: ds_api.run_dataset("d2", body, current=_u("other"), repo=dr, shares=sr,
+                   registry=None, conn_repo=None, executor=ex, rls_repo=RuleRepository(dr._s), attr_repo=AttributeRepository(dr._s))) == 400
+    assert ex.calls == [], "yanlış tablo filtresiyle sorgu çalıştı"
+
+
+def test_filtre_sayisi_siniri():
+    try:
+        ds_api.DatasetRunIn(sample=10, filters=[{"table": "sales", "column": "id", "operator": "=", "value": i} for i in range(6)])
+    except Exception:
+        return
+    raise AssertionError("6 filtre kabul edildi")
+
+
 TESTS = [v for k, v in list(globals().items()) if k.startswith("test_") and callable(v)]
 
 

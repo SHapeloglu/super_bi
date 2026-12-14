@@ -16,8 +16,21 @@ check("farklı tablo bağlanamaz", () => {
 check("farklı bağlantı bağlanamaz", () => {
   assert.strictEqual(WQ.canBindFilter({ ...bound, conn_id: "c2" }, filter), false);
 });
-check("veri seti bağlı widget bağlanamaz (MVP)", () => {
-  assert.strictEqual(WQ.canBindFilter({ ...bound, datasetId: "d1" }, filter), false);
+check("veri seti bağlı widget: aynı bağlantı ve ana tablo bağlanabilir", () => {
+  const ds = { datasetId: "d1", datasetSource: { conn_id: "c1", table: "satis" } };
+  assert.strictEqual(WQ.canBindFilter(ds, filter), true);
+});
+check("veri seti bağlı widget: farklı ana tablo bağlanamaz", () => {
+  const ds = { datasetId: "d1", datasetSource: { conn_id: "c1", table: "musteri" } };
+  assert.strictEqual(WQ.canBindFilter(ds, filter), false);
+});
+check("veri seti bağlı widget: datasetSource yoksa (eski kayıt) bağlanamaz", () => {
+  assert.strictEqual(WQ.canBindFilter({ datasetId: "d1" }, filter), false);
+});
+check("veri seti bağlı widget için FilterDef tablosu datasetSource.table olur", () => {
+  const ds = { datasetId: "d1", datasetSource: { conn_id: "c1", table: "satis" }, filterBindings: { f1: true } };
+  assert.deepStrictEqual(WQ.buildFilterDefs(ds, [filter], { f1: "Kuzey" }),
+    [{ table: "satis", column: "bolge", operator: "=", value: "Kuzey" }]);
 });
 check("bağlı ve değerli filtre tek '=' koşulu üretir", () => {
   const defs = WQ.buildFilterDefs(bound, [filter], { f1: "Kuzey" });
