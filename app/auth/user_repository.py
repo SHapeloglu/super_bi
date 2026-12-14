@@ -83,6 +83,17 @@ def _verify_password(password: str, stored_hash: str) -> bool:
     return hmac.compare_digest(derived, expected)
 
 
+_DUMMY_HASH: str | None = None
+
+
+def _dummy_hash() -> str:
+    """Var olmayan kullanıcı için doğrulama maliyetini eşitlemekte kullanılan sahte hash (tembel, bir kez üretilir)."""
+    global _DUMMY_HASH
+    if _DUMMY_HASH is None:
+        _DUMMY_HASH = _hash_password("superbi-dummy-password")
+    return _DUMMY_HASH
+
+
 class UserRepository:
     """Kullanıcı işlemleri (oluşturma, arama, giriş doğrulama) için repository sınıfı."""
     def __init__(self, store: "SQLiteStore") -> None:
@@ -152,8 +163,12 @@ class UserRepository:
         Kullanıcı yok ile şifre yanlış aynı cevabı verir (kullanıcı adı taraması zorlaşır).
         """
         user = self.get_by_username(username)
+        # Kullanıcı yoksa da scrypt aynı maliyetle çalıştırılır: yanıt süresinden hangi kullanıcı adlarının
+        # var olduğu anlaşılmasın (zamanlama sızıntısı). Sahte hash'in sonucu yok sayılır.
+        hash_to_check = user.password_hash if user is not None else _dummy_hash()
+        ok = _verify_password(password, hash_to_check)
         # Kullanıcı yoksa ya da şifre yanlışsa None döner; hata nedeni dışarı sızdırılmaz.
-        if user is None or not _verify_password(password, user.password_hash):
+        if user is None or not ok:
             return None
         self._s.execute(
             "UPDATE users SET last_login=? WHERE user_id=?",

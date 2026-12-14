@@ -24,10 +24,13 @@ Anahtar üretmek için: python3 -c "from cryptography.fernet import Fernet; prin
 """
 from __future__ import annotations
 
+import logging
 import os
 from functools import lru_cache
 
 from cryptography.fernet import Fernet, InvalidToken
+
+logger = logging.getLogger(__name__)
 
 
 @lru_cache(maxsize=1)
@@ -63,6 +66,10 @@ def decrypt_password(ciphertext: str | None) -> str | None:
         return None
     try:
         return _get_fernet().decrypt(ciphertext.encode()).decode()
-    # DİKKAT: Exception tüm hataları kapsadığı için diğer türler gereksizdir. Hata sessizce yutulur ve log yazılmaz; sorun teşhisi zorlaşabilir.
-    except (InvalidToken, ValueError, Exception):
+    except InvalidToken:
+        # Anahtar değişmiş ya da veri bozuk. Parola/şifreli metin ASLA loglanmaz; yalnız olay yazılır.
+        logger.warning("Bağlantı parolası çözülemedi (anahtar değişmiş ya da kayıt bozuk olabilir)")
+        return None
+    except Exception as exc:  # beklenmeyen hata: yine None döner ama türü loglanır (teşhis için)
+        logger.warning("Bağlantı parolası çözülürken beklenmeyen hata: %s", type(exc).__name__)
         return None

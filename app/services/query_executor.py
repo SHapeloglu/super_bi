@@ -19,9 +19,10 @@ import hashlib
 import json
 import logging
 import threading
+import os
 import time
 from dataclasses import dataclass, field
-from typing import Any, AsyncIterator
+from typing import Any, Iterator
 
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
@@ -31,6 +32,15 @@ logger = logging.getLogger(__name__)
 # Süreler saniye cinsindendir. Onaysız (geçici) sonuç 30 sn, commit edilmiş (kalıcı) sonuç 5 dk saklanır.
 _TEMP_TTL_SECONDS      = 30
 _COMMITTED_TTL_SECONDS = 5 * 60
+
+
+def _max_entries() -> int:
+    """Önbellekteki en fazla kayıt sayısı (DATALENS_CACHE_MAX_ENTRIES, varsayılan 200). Geçersiz değer varsayılana düşer."""
+    try:
+        v = int(os.environ.get("DATALENS_CACHE_MAX_ENTRIES", "").strip() or 200)
+    except ValueError:
+        return 200
+    return v if v > 0 else 200
 
 
 @dataclass
@@ -136,8 +146,21 @@ class QueryExecutor:
         )
         with self._lock:
             self._cache[cache_key] = entry
+            self._enforce_limits_locked(now)
 
         return self._entry_to_result(cache_key, entry, from_cache=False)
+
+    def _enforce_limits_locked(self, now: float) -> None:
+        """Kilit ALTINDA çağrılır. Süresi dolanları siler; kayıt sayısı üst sınırı aşarsa en eskilerden başlayarak
+        (önce geçici, sonra kalıcı) çıkarır. Böylece önbellek yalnız TTL'e ve elle temizliğe bağlı kalmaz, bellek şişmez."""
+        for k in [k for k, v in self._cache.items() if v.expires_at < now]:
+            del self._cache[k]
+        fazla = len(self._cache) - _max_entries()
+        if fazla > 0:
+            # (kalıcı mı?, oluşturulma zamanı) sırası: geçici ve eski olan önce gider.
+            adaylar = sorted(self._cache.items(), key=lambda kv: (kv[1].committed, kv[1].created_at))
+            for k, _ in adaylar[:fazla]:
+                del self._cache[k]
 
     def _entry_to_result(self, cache_key: str, entry: _CacheEntry, from_cache: bool) -> dict:
         """Cache kaydını API'nin beklediği sözlük biçimine çevirir. from_cache alanı sonucun cache'ten gelip gelmediğini gösterir."""
@@ -222,11 +245,13 @@ class QueryExecutor:
     # Stream — büyük sonuçlar için, cache'e yazmaz
     # ------------------------------------------------------------------
 
-    async def stream_execute(
+    def stream_execute(
         self, engine: Engine, sql: str, params: dict, sample: int,
-    ) -> AsyncIterator[bytes]:
+    ) -> Iterator[bytes]:
         """
         Büyük sonuçlar için satır satır JSON akışı üretir; cache'e yazmaz ve cache'ten okumaz.
+        NOT: bilerek SENKRON üreteçtir. Veritabanı çağrıları bloklayıcıdır; async üreteç olay döngüsünü
+        sorgu bitene dek kilitler (tek worker'da tüm istekler bekler). Starlette senkron üreteci thread pool'da çalıştırır.
         Her satır ayrı bir JSON nesnesidir: önce 'columns', sonra her satır için 'row', en sonda 'done'. sample en fazla kaç satır gideceğini belirler.
         """
         with engine.connect() as conn:

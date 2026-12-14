@@ -80,6 +80,10 @@ class SQLBuilder:
                 compiled = validate_and_compile(cf.formula, db_type, allowed_columns)
             except ExpressionError as e:
                 raise ValueError(f"Hesaplanmış alan {cf.name!r}: {e}")
+            # GÜVENLİK: sorgu SQLAlchemy text() ile çalıştırılır; formüldeki metin sabitinde ' :ad' geçerse
+            # bağlama parametresi sanılır. psycopg2/PyMySQL değeri istemci tarafında, tırnağın İÇİNE yerleştirir;
+            # filtre değeri metin sabitinden çıkıp SQL olur (enjeksiyon). '\:' text()'te düz ':' olarak işlenir.
+            compiled = compiled.replace(":", "\\:")
             parts.append(f"{compiled} AS {quote_identifier(cf.name, db_type)}")
         return parts
 

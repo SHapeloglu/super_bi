@@ -11,9 +11,10 @@ sistemde giriş yapacak hiç kimse olmaması sorununu çözer. Sonraki kayıtlar
 """
 import os
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
 from app.auth.jwt_core import create_token, token_suresi_saniye
+from app.auth.login_limiter import client_ip, limiter
 from app.auth.user_repository import UserRepository
 from app.deps import SESSION_COOKIE, get_current_user, get_user_repo
 from app.models.schemas import TokenResponse, UserLogin, UserRegister
@@ -83,14 +84,26 @@ def register(
 @router.post("/login", response_model=TokenResponse)
 def login(
     body: UserLogin,
+    request: Request,
     response: Response,
     repo: UserRepository = Depends(get_user_repo),
 ):
-    """Kullanıcı adı ve şifreyle giriş yapar. Başarılıysa oturum çerezi yazılır ve token döner; hatalıysa 401 döner."""
+    """Kullanıcı adı ve şifreyle giriş yapar. Başarılıysa oturum çerezi yazılır ve token döner; hatalıysa 401 döner.
+    Art arda başarısız denemelerde (IP + kullanıcı adı, ve IP başına) 429 döner (kaba kuvvet koruması)."""
+    ip = client_ip(request)
+    bekle = limiter.retry_after(ip, body.username)
+    if bekle > 0:
+        raise HTTPException(
+            status_code=429,
+            detail="Çok fazla başarısız giriş denemesi; daha sonra tekrar deneyin",
+            headers={"Retry-After": str(bekle)},
+        )
     user = repo.authenticate(body.username, body.password)
     # Kullanıcı adı yanlış ya da şifre yanlışsa aynı mesaj döner; böylece hangi kullanıcı adlarının var olduğu anlaşılmaz.
     if user is None:
+        limiter.record_failure(ip, body.username)
         raise HTTPException(status_code=401, detail="Kullanıcı adı veya şifre hatalı")
+    limiter.record_success(ip, body.username)
 
     token = create_token(user.user_id, user.username, user.role, user.token_version)
     _oturum_cerezi_yaz(response, token)

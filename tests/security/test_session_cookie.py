@@ -65,7 +65,7 @@ def _set_cookie(resp: Response) -> str:
 
 def test_giris_oturum_cerezi_guvenli_bayraklarla_yazilir():
     resp = Response()
-    sonuc = auth.login(SimpleNamespace(username="ali", password="dogru"), resp, _Repo())
+    sonuc = auth.login(SimpleNamespace(username="ali", password="dogru"), _istek("POST"), resp, _Repo())
     cerez = _set_cookie(resp)
     assert cerez.startswith(f"{deps.SESSION_COOKIE}="), cerez
     assert "HttpOnly" in cerez

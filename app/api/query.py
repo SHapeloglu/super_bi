@@ -64,7 +64,7 @@ def preview_sql(body: SQLPreviewRequest):
         raise HTTPException(status_code=400, detail=str(e))
 
     return SQLPreviewResponse(
-        sql=sql,
+        sql=sql.replace("\\:", ":"),  # çalıştırma için kaçırılan ':' gösterimde düz haliyle görünür
         estimated_complexity=sql_builder.estimate_complexity(
             body.joins, body.filters, body.group_by
         ),
@@ -155,7 +155,7 @@ def commit_cache(
 # ---------------------------------------------------------------------------
 
 @router.post("/stream")
-async def stream_query(
+def stream_query(
     body:        QueryRequest,
     current                     = Depends(get_current_user),
     registry:    ConnectorRegistry    = Depends(get_registry),
