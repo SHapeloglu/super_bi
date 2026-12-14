@@ -15,15 +15,21 @@ GÜVENLİK MODELİ — whitelist tabanlı:
 """
 from __future__ import annotations
 
+import logging
+
 import sqlglot
 from sqlglot import exp
 
+logger = logging.getLogger(__name__)
+
 # SBX derleyicisi yüklenemezse (ör. bağımlılık eksik) modül çökmez; sadece SQL modu kullanılır.
+# Bu durum log'a yazılır: sessiz kapanma, köşeli parantezli formüllerin fark edilmeden bozulmasına yol açmıştı.
 try:
     from app.services.sbx_compiler import compile_sbx, SBXError
-except ImportError:
+except ImportError as _e:
     compile_sbx = None
     SBXError = Exception
+    logger.warning("SBX derleyicisi yüklenemedi, yalnız SQL modu çalışır: %s", _e)
 
 DIALECT_MAP = {
     "sqlite":     "sqlite",

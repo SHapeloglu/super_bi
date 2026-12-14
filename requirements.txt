@@ -24,3 +24,8 @@ psycopg2-binary>=2.9
 PyMySQL>=1.1
 oracledb>=2.0
 # pyodbc>=5.1
+
+# SBX formül derleyicisi (app/services/sbx_compiler.py). Eksikse SBX sessizce kapanır ve köşeli parantezli formüller hata verir.
+lark>=1.1,<2.0
+# NLQ kolon eşleme (app/services/nlq/slot_filler.py).
+rapidfuzz>=3.0,<4.0
