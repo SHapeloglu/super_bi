@@ -190,11 +190,13 @@ def test_baska_tablo_filtresi_reddedilir():
 
 
 def test_filtre_sayisi_siniri():
+    # 10 koşul kabul edilir (5 dashboard filtresi x 2: tarih aralığı >= ve <); 11. reddedilir.
+    ds_api.DatasetRunIn(sample=10, filters=[{"table": "sales", "column": "id", "operator": "=", "value": i} for i in range(10)])
     try:
-        ds_api.DatasetRunIn(sample=10, filters=[{"table": "sales", "column": "id", "operator": "=", "value": i} for i in range(6)])
+        ds_api.DatasetRunIn(sample=10, filters=[{"table": "sales", "column": "id", "operator": "=", "value": i} for i in range(11)])
     except Exception:
         return
-    raise AssertionError("6 filtre kabul edildi")
+    raise AssertionError("11 filtre kabul edildi")
 
 
 TESTS = [v for k, v in list(globals().items()) if k.startswith("test_") and callable(v)]

@@ -52,5 +52,11 @@ check("bilinmeyen filtre türü reddedilir", () => {
   const obj = JSON.parse(text); obj.filters[0].type = "bogus";
   assert.throws(() => IO.parseImport(JSON.stringify(obj)), /türü desteklenmiyor/);
 });
+check("multi_select türü dışa/içe aktarmada korunur", () => {
+  const m = { ...filter, id: "m1", type: "multi_select" };
+  const text = JSON.stringify(IO.toExportObject({ ...base, filters: [m] }));
+  assert.strictEqual(JSON.parse(text).filters[0].type, "multi_select");
+  assert.strictEqual(IO.parseImport(text).body.filters[0].type, "multi_select");
+});
 
 console.log(`\n${n} kontrol geçti`);

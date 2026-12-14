@@ -338,7 +338,8 @@ class DatasetRunIn(BaseModel):
     fields: Optional[dict[str, str]] = None
     # Dashboard filtreleri (widget'tan). Yalnız veri setinin ana tablosundaki kolonlara uygulanır ve
     # veri setinin kendi filtrelerine EKLENİR; onları ya da RLS'i atlayamaz (yalnız daraltır).
-    filters: list[FilterDef] = Field(default_factory=list, max_length=5)
+    # En çok 10: dashboard'da 5 filtre var ve tarih aralığı filtresi 2 koşul (>=, <) üretir.
+    filters: list[FilterDef] = Field(default_factory=list, max_length=10)
 
 
 def _resolve_fields(requested: dict, allowed: dict) -> dict:
