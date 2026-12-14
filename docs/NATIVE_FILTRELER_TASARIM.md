@@ -113,3 +113,12 @@ Sapma 2 kapandı: veri setiyle çalışan widget'lar da bağlanabilir. Widget ay
 - **Sınır:** Kaynak kolonun tarih/zaman türünde olması kullanıcı sorumluluğundadır; tür denetimi yapılmaz. Metin olarak saklanan ISO biçimli tarihler (`YYYY-MM-DD ...`) sözlük sırasıyla doğru çalışır; farklı biçimler (`GG.AA.YYYY`) çalışmaz. Hızlı ön ayarlar (son 7 gün, bu ay) ve göreli aralıklar yapılmadı.
 - **Doğrulama:** `tests/frontend/widget_filters.test.js` (19; `nextDay` ve `date_range` 6 yeni), `tests/frontend/dashboard_io_filters.test.js` (9), `tests/unit/test_dashboard_filters.py` (8). e2e (yerel): zaman damgalı 300 satırda aralık, yalnız başlangıç, yalnız bitiş ve temizleme toplamları SQLite'tan bağımsız hesapla eşleşti; bağsız KPI değişmedi; düzenleyicide tür seçimi kaydedildi (`type: date_range`).
 - **Kalan:** çoklu seçim, çapraz filtreleme (Aşama 4), filtre değerlerinin kalıcılığı, join tablosu kolonlarında filtre, tarih ön ayarları.
+
+## 13. Uygulama notu — Çoklu seçim (2026-12-14)
+
+- **Yapılan:** Filtre türü `multi_select` (API, dışa/içe aktarım, düzenleyicide "Çoklu seçim"). Gösterimde açılır kutu (`<details>`) içinde onay kutuları; özet "Tümü" ya da "N seçili". Dışına tıklayınca kapanır. Seçenekler tekil seçimle aynı DISTINCT kaynağından gelir (en fazla 200).
+- **Değer ve koşul:** Aktif değer seçili değerler dizisi. `buildFilterDefs` tek bir `kolon IN (...)` koşulu üretir; boş dizi, dizi olmayan değer ve null/boş öğeler yok sayılır (IN listesi NULL kabul etmez). Sayısal `0` korunur.
+- **Veri seti sınırı:** `POST /api/datasets/{id}/run` filtre üst sınırı 5'ten 10'a çıkarıldı: 5 dashboard filtresi olabilir ve tarih aralığı filtresi 2 koşul üretir (5 sınırı, 3 tarih filtresi bağlı bir veri seti widget'ında 422 verirdi).
+- **Sınır:** Çok sayıda değer seçilirse IN listesi uzar (en çok 200 değer; MSSQL parametre sınırı 2100'ün altında). Seçenek listesinde arama kutusu yok.
+- **Doğrulama:** `widget_filters.test.js` (23), `dashboard_io_filters.test.js` (10), `test_dashboard_filters.py` (9), `test_dataset_run.py` sınır testi (10 geçer / 11 reddedilir). e2e (yerel): manuel ve veri seti bağlı KPI'lar tek seçim, iki seçim, bir çıkarma ve hepsini kaldırma adımlarında doğru toplamı verdi; bağsız KPI değişmedi. Önceki select, tarih aralığı ve editör e2e'leri regresyonsuz.
+- **Kalan:** çapraz filtreleme (Aşama 4), filtre değerlerinin kalıcılığı, join tablosu kolonlarında filtre, tarih ön ayarları.

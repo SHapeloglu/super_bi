@@ -21,7 +21,7 @@
   const MAX_NAME = 200;
   const MAX_FILTERS = 5;
   const FILTER_ID_RE = /^[A-Za-z0-9_-]{1,32}$/;
-  const FILTER_TYPES = new Set(["select", "date_range"]);
+  const FILTER_TYPES = new Set(["select", "multi_select", "date_range"]);
 
   /**
    * Dashboard nesnesini dışa aktarım biçimine çevirir. Yalnız kalıcı alanlar alınır (dashboard_id ve geçici alanlar atılır).
@@ -47,7 +47,7 @@
         color: o.color || "#378ADD",
       })),
       filters: (dash.filters || []).map((f) => ({
-        id: String(f.id), label: String(f.label), type: f.type === "date_range" ? "date_range" : "select",
+        id: String(f.id), label: String(f.label), type: FILTER_TYPES.has(f.type) ? f.type : "select",
         source: { conn_id: String(f.source.conn_id), table: String(f.source.table), column: String(f.source.column) },
       })),
     };

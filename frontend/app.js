@@ -2080,6 +2080,7 @@ function filterDefCard(f, onChange) {
   labelInput.addEventListener("change", () => { f.label = labelInput.value.trim() || f.label; });
   const typeSel = el("select", {}, [
     el("option", { value: "select", selected: f.type !== "date_range" ? "selected" : null }, "Tekil seçim"),
+    el("option", { value: "multi_select", selected: f.type === "multi_select" ? "selected" : null }, "Çoklu seçim"),
     el("option", { value: "date_range", selected: f.type === "date_range" ? "selected" : null }, "Tarih aralığı"),
   ]);
   typeSel.addEventListener("change", () => { f.type = typeSel.value; delete state.dashFilterValues[f.id]; });
@@ -2169,6 +2170,10 @@ function renderFilterBar() {
       ]));
       continue;
     }
+    if (f.type === "multi_select") {
+      bar.appendChild(multiSelectFilterItem(f));
+      continue;
+    }
     const sel = el("select", {}, [el("option", { value: "" }, "Yükleniyor…")]);
     sel.disabled = true;
     bar.appendChild(el("div", { class: "dash-filter-item" }, [el("label", { class: "small" }, f.label), sel]));
@@ -2189,6 +2194,48 @@ function renderFilterBar() {
     });
   }
   return bar;
+}
+
+/**
+ * Çoklu seçim filtresi: açılır kutu içinde onay kutuları. Seçili değerler dizi olarak state.dashFilterValues'a yazılır;
+ * hiçbiri seçili değilse filtre yok sayılır. Seçenekler tekil seçimle aynı DISTINCT kaynağından gelir.
+ */
+function multiSelectFilterItem(f) {
+  const summary = el("summary", {}, "Yükleniyor…");
+  const list = el("div", { class: "dash-filter-multi-list" });
+  const box = el("details", { class: "dash-filter-multi" }, [summary, list]);
+  const refreshSummary = () => {
+    const n = (state.dashFilterValues[f.id] || []).length;
+    summary.textContent = n ? `${n} seçili` : "Tümü";
+  };
+  loadFilterOptions(f).then((values) => {
+    const selected = new Set(state.dashFilterValues[f.id] || []);
+    values.forEach((v) => {
+      const cb = el("input", { type: "checkbox" });
+      cb.checked = selected.has(v);
+      cb.addEventListener("change", () => {
+        const cur = new Set(state.dashFilterValues[f.id] || []);
+        if (cb.checked) cur.add(v); else cur.delete(v);
+        state.dashFilterValues[f.id] = cur.size ? values.filter((x) => cur.has(x)) : undefined;
+        refreshSummary();
+        refreshFilteredWidgets();
+      });
+      list.appendChild(el("label", { class: "dash-filter-multi-opt" }, [cb, el("span", {}, String(v))]));
+    });
+    refreshSummary();
+  }).catch((e) => {
+    summary.textContent = "Seçenek alınamadı";
+    handleApiError(e, `${f.label} seçenekleri alınamadı`);
+  });
+  return el("div", { class: "dash-filter-item" }, [el("label", { class: "small" }, f.label), box]);
+}
+
+// Açık çoklu seçim kutusunu dışına tıklayınca kapat (tek sefer bağlanır).
+if (!window.__superbiMultiCloseBound) {
+  window.__superbiMultiCloseBound = true;
+  document.addEventListener("click", (e) => {
+    document.querySelectorAll("details.dash-filter-multi[open]").forEach((d) => { if (!d.contains(e.target)) d.removeAttribute("open"); });
+  });
 }
 
 /**
@@ -2282,7 +2329,7 @@ function renderDashboardEditor(root) {
       const body = {
         name: dash.name, scale: dash.scale, page_w_mm: dash.page_w_mm, page_h_mm: dash.page_h_mm,
         objects: dash.objects,
-        filters: dash.filters.map((f) => ({ id: f.id, label: f.label, type: f.type === "date_range" ? "date_range" : "select", source: { conn_id: f.source.conn_id, table: f.source.table, column: f.source.column } })),
+        filters: dash.filters.map((f) => ({ id: f.id, label: f.label, type: ["multi_select", "date_range"].includes(f.type) ? f.type : "select", source: { conn_id: f.source.conn_id, table: f.source.table, column: f.source.column } })),
       };
       if (dash.dashboard_id) {
         await api.updateDashboard(dash.dashboard_id, body);
