@@ -1,0 +1,90 @@
+# Native dashboard filtreleri — tasarım notu
+
+Durum: taslak, onay bekliyor. Tarih: 2026-12-14. Kaynak: Superset karşılaştırması (`task.md` 🔜, `backlog.md`). Bu not kod yazmadan önce kapsamı ve kararları sabitler.
+
+## 1. Amaç
+
+Dashboard'da tek bir filtre (ör. bölge, tarih aralığı) seçildiğinde, filtrenin bağlı olduğu widget'lar aynı koşulla yeniden hesaplanır. Gösterim modunda izleyici filtreyi değiştirebilir; düzenleme modunda editör filtre tanımlar ve widget'lara bağlar.
+
+## 2. Mevcut durum (kod doğrulaması)
+
+- Widget verisi `fetchWidgetData` ile çekiliyor. Sorgu 500 satır örnek (`sample: 500`) alıyor ve **toplama istemci tarafında** yapılıyor (`app.js`, `agg`). Yani KPI ve grafik toplamları tüm tablo değil, en fazla 500 satır üzerinden hesaplanıyor. Bu kod içinde de belgelenmiş bir sınır, ama filtre bunu ağırlaştırır: filtre sonrası örnek küçülür ve toplam yanlış çıkabilir.
+- Sorgu API'si `filters` kabul ediyor (`FilterDef`: `table`, `column`, `operator`, `value`, `value2`). Değerler parametre olarak gidiyor (SQL enjeksiyonu yok), operatörler whitelist'ten geçiyor.
+- Önbellek anahtarı SQL metni ve parametrelerden üretiliyor (`query_executor._make_cache_key`). Filtre değişince SQL ve parametre değişir, dolayısıyla eski sonuç yanlışlıkla dönmez.
+- Dashboard kaydında widget'lar `objects` JSON'unda; widget veri ayarı `query_id` alanında JSON metni olarak tutuluyor. Yeni alan için şema değişikliği gerekebilir.
+
+## 3. Ön koşul (filtreden önce yapılmalı)
+
+**SQL tarafında toplama.** Widget toplamları `GROUP BY` ile veritabanında hesaplanmalı, 500 satır örneğinden değil. Bu olmadan filtre sonuçları güvenilir değildir. Backend'de `group_by` ve toplama desteği zaten var (`QueryRequest.group_by`, dataset tarafında kullanılıyor); widget yolunun bunu kullanacak şekilde değiştirilmesi gerekiyor. Ayrı PR olarak yapılmalı ve mevcut KPI/grafik sonuçlarının kaynak sorguyla eşleştiği testle doğrulanmalı (Faz 2.5 ilkesi).
+
+## 4. Kapsam (ilk sürüm — MVP)
+
+- Dashboard başına en fazla **5 filtre**.
+- Filtre türleri: **tekil seçim** (select) ve **tarih aralığı** (date_range). Çoklu seçim ikinci sürüm.
+- Her filtre tek bir kolona (bir veri seti/tablo) bağlı.
+- Filtre çubuğu düzenleme ve gösterim modunda üstte görünür; gösterimde değer değiştirilebilir, düzenlemede yalnız tanım yapılır.
+- Filtre değerleri kaydedilmez; sayfa her açıldığında varsayılan (boş = filtre yok) ile başlar. Kalıcı varsayılan ikinci sürüm.
+- Çapraz filtreleme (grafiğe tıklayınca diğerlerini filtrelemek) **ikinci sürüm**. MVP'de drill-to-detail zaten var.
+
+Kapsam dışı: filtrelerin ölçü (measure) düzeyinde çalışması (semantik katman, Faz 2), zamanlanmış raporlarda filtre.
+
+## 5. Veri modeli
+
+**Dashboard filtreleri:** `dashboards` tablosuna `filters_json TEXT` (varsayılan `'[]'`), `add_column_if_missing` ile eklenir (mevcut migration yöntemi). Her filtre:
+
+```json
+{ "id": "f1", "label": "Bölge", "type": "select",
+  "source": { "conn_id": "...", "table": "satis", "column": "bolge" } }
+```
+
+Tarih aralığı filtresinde `type: "date_range"`.
+
+**Widget bağlaması:** Widget'ın veri ayarına (`query_id` JSON'u) `filterBindings` eklenir:
+
+```json
+{ "conn_id": "...", "table": "satis", "labelCol": "bolge", "valueCol": "tutar",
+  "agg": "sum", "filterBindings": { "f1": "bolge" } }
+```
+
+Bağlama, filtrenin kolonunun widget'ın tablosunda olması gerekir; değilse bağlama atlanır ve widget'ta uyarı görünür (hata değil).
+
+## 6. Davranış
+
+1. Gösterimde kullanıcı filtre değerini seçer.
+2. Her widget için, bağlı olduğu ve değeri dolu filtreler `FilterDef` olarak sorguya eklenir (`table` = widget'ın tablosu, `column` = bağlı kolon).
+3. Tarih aralığı: `>=` ve `<=` (iki koşul). Tekil seçim: `=`; birden çok değer gerekirse `IN` (ikinci sürüm).
+4. Filtre değerleri sorguda parametre olarak gider; önbellek anahtarı değiştiği için her kombinasyon ayrı önbelleğe girer.
+5. Sorgular paralel çalışır; filtre değişince yalnız bağlı widget'lar yenilenir.
+6. Filtre seçenekleri (select) için bir `DISTINCT` sorgu (en fazla 200 değer). Bu sorgu da RLS ve yetki kurallarından geçer.
+
+## 7. Güvenlik ve yetki
+
+- Filtre yalnız WHERE koşulu ekler; erişimi genişletemez. Satır bazlı yetki (RLS) sunucuda sorgu seviyesinde uygulanmaya devam eder; filtre ona eklenir, onu atlamaz.
+- Filtre tanımını (dashboard düzenleme) yalnız editör ve admin yapabilir; viewer değer seçebilir.
+- Filtre kolonu, widget'ın bağlı olduğu bağlantıda ve tabloda olmalı; sunucu bunu sorgu sırasında zaten doğrular (bilinmeyen kolon 400).
+- Paylaşılan bağlantılarda (`use` izni) filtre seçenekleri yalnız izinli tablodan gelir.
+
+## 8. Test planı
+
+- Birim (JS): bağlama → `FilterDef` dönüşümü; kolon yoksa bağlamanın atlanması; tarih aralığı iki koşul üretmesi.
+- Backend: `sql_builder` ile tarih aralığı ve tekil seçim WHERE üretimi; geçersiz operatör reddi (mevcut testler genişletilir).
+- Doğruluk: filtreli KPI toplamı, aynı koşulla doğrudan SQL sonucuyla eşleşmeli (ön koşuldan sonra).
+- Tarayıcı (e2e, yerel): filtre değişince yalnız bağlı widget'ların değeri değişir; gösterimde filtre çubuğu görünür, düzenlemede tanım yapılabilir; viewer tanım yapamaz.
+- Mevcut gösterim, XLSX, drill-down ve güvenlik testleri çalışmaya devam eder.
+
+## 9. Aşamalar
+
+| Aşama | İçerik | Boyut | Bağımlılık |
+|---|---|---|---|
+| 0 | Widget toplamlarını SQL `GROUP BY` ile yap; doğruluk testi | M | yok |
+| 1 | Filtre modeli (`filters_json`), tekil seçim, düzenleme UI'ı, gösterim çubuğu | M | 0 |
+| 2 | Tarih aralığı filtresi | S | 1 |
+| 3 | Filtre seçeneklerini (DISTINCT) getiren uç nokta ve önbellek | S | 1 |
+| 4 | Çapraz filtreleme (grafik tıklama) | M | 1, 3 |
+
+## 10. Karar bekleyen konular
+
+1. **Varsayılan kapsam:** Filtre yalnız açıkça bağlanan widget'ları mı etkiler (önerim: evet, açık bağlama), yoksa aynı tablodaki tüm widget'ları mı?
+2. **Çapraz filtreleme MVP'de mi?** Önerim: hayır, aşama 4.
+3. **Aşama 0 önceliği:** Önce SQL toplama düzeltmesi (önerim: evet, filtre öncesi zorunlu). Bu tek başına mevcut KPI doğruluğunu da iyileştirir.
+4. **Filtre değerlerinin kalıcılığı:** MVP'de yok (önerim); istenirse ikinci sürüm.
