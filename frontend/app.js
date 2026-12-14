@@ -2438,7 +2438,7 @@ async function resolveQueryBase(config) {
     const ds = await api.getDataset(config.datasetId);
     return {
       conn_id: ds.conn_id, base_table: ds.base_table,
-      joins: ds.joins || [], filters: ds.filters || [],
+      joins: ds.joins || [], filters: [...(ds.filters || []), ...(config.extraFilters || [])],
       group_by: ds.group_by || [], order_by: ds.order_by || [],
     };
   }
@@ -2461,7 +2461,7 @@ async function fetchDatasetColumns(datasetId) {
  */
 async function runWidgetQuery(config, fields, sample) {
   if (config.datasetId) {
-    return api.runDataset(config.datasetId, { fields, sample, mode: "memory" });
+    return api.runDataset(config.datasetId, { fields, sample, mode: "memory", filters: config.extraFilters || [] });
   }
   const base = await resolveQueryBase(config);
   return api.runQuery({ ...base, fields, sample, commit: false, mode: "memory" });
@@ -3390,7 +3390,7 @@ function renderFilterBindings(panel, obj) {
       rerenderWidget(obj.id);
     });
     let hint = "";
-    if (config.datasetId) hint = " (veri seti bağlı widget bağlanamaz)";
+    if (config.datasetId) hint = config.datasetSource ? " (veri seti farklı tablo kullanıyor)" : " (veri setini yeniden bağlayın)";
     else if (!config.conn_id || !config.table) hint = " (önce veri bağlayın)";
     else if (!can) hint = ` (${f.source.table} tablosu için; bu widget başka tablo)`;
     box.appendChild(el("label", { class: "small filter-bind-row" }, [cb, ` ${f.label}${hint}`]));
@@ -3519,16 +3519,25 @@ function renderTableDataBinding(panel, obj) {
    */
   function renderDatasetBinding() {
     const dsSel = el("select", {}, [el("option", { value: "" }, "Yükleniyor…")]);
+    // Veri seti listesi (id -> {conn_id, base_table}); bağlama anında datasetSource için kullanılır.
+    let datasetMap = new Map();
     bodyBox.appendChild(el("div", {}, [el("label", { class: "small" }, "Kayıtlı Sorgu"), dsSel]));
     bodyBox.appendChild(el("div", {}, [
       el("label", { class: "small" }, "Kolonlar (tıklayarak ekle/çıkar — hiçbiri seçilmezse tüm kolonlar gösterilir)"),
       columnsBox,
     ]));
     const applyBtn = el("button", { class: "btn btn-primary btn-sm", style: "margin-top:8px" }, "Bağla ve Çiz");
-    applyBtn.addEventListener("click", () => persistAndRerender({ datasetId: dsSel.value, conn_id: null, table: null }));
+    applyBtn.addEventListener("click", () => {
+      const meta = datasetMap.get(dsSel.value);
+      persistAndRerender({
+        datasetId: dsSel.value, conn_id: null, table: null,
+        datasetSource: meta ? { conn_id: meta.conn_id, table: meta.base_table } : null,
+      });
+    });
     bodyBox.appendChild(applyBtn);
 
     api.listDatasets().then((datasets) => {
+      datasetMap = new Map(datasets.map((d) => [d.dataset_id, d]));
       dsSel.innerHTML = "";
       dsSel.appendChild(el("option", { value: "" }, "Dataset seçin…"));
       for (const d of datasets) {
@@ -3738,14 +3747,23 @@ function renderChartDataBinding(panel, obj) {
    */
   function renderDatasetBinding() {
     const dsSel = el("select", {}, [el("option", { value: "" }, "Yükleniyor…")]);
+    // Veri seti listesi (id -> {conn_id, base_table}); bağlama anında datasetSource için kullanılır.
+    let datasetMap = new Map();
     bodyBox.appendChild(el("div", {}, [el("label", { class: "small" }, "Kayıtlı Sorgu"), dsSel]));
     appendSharedFields();
 
     const applyBtn = el("button", { class: "btn btn-primary btn-sm", style: "margin-top:8px" }, "Bağla ve Çiz");
-    applyBtn.addEventListener("click", () => persistAndRerender({ datasetId: dsSel.value, conn_id: null, table: null }));
+    applyBtn.addEventListener("click", () => {
+      const meta = datasetMap.get(dsSel.value);
+      persistAndRerender({
+        datasetId: dsSel.value, conn_id: null, table: null,
+        datasetSource: meta ? { conn_id: meta.conn_id, table: meta.base_table } : null,
+      });
+    });
     bodyBox.appendChild(applyBtn);
 
     api.listDatasets().then((datasets) => {
+      datasetMap = new Map(datasets.map((d) => [d.dataset_id, d]));
       dsSel.innerHTML = "";
       dsSel.appendChild(el("option", { value: "" }, "Dataset seçin…"));
       for (const d of datasets) {
