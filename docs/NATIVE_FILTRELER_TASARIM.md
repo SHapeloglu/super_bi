@@ -100,3 +100,16 @@ Bu bölüm gerçekleşen hali ve tasarımdan sapmaları kayda geçirir.
 - **Sorgu:** Aktif filtre koşulları `resolveQueryBase` üzerinden `filters` listesine eklenir (kayıtlı ayara yazılmaz). Bu sayede KPI/grafik toplama, tablo ve drill-down aynı koşulu kullanır.
 - **Doğrulama:** `tests/frontend/widget_filters.test.js` (10), `tests/frontend/dashboard_io_filters.test.js` (7), `tests/unit/test_dashboard_filters.py` (7); e2e: gösterimde filtre seçimi (yalnız bağlı KPI değişir, "Tümü" ile geri döner) ve düzenlemede tanım + bağlama + kaydetme.
 - **Kalan (Aşama 2+):** tarih aralığı filtresi, çoklu seçim, veri seti bağlı widget'lar, çapraz filtreleme, filtre değerlerinin kalıcılığı.
+
+### Güncelleme — veri seti bağlı widget'lar (PR #51)
+
+Sapma 2 kapandı: veri setiyle çalışan widget'lar da bağlanabilir. Widget ayarı seçilen veri setinin `datasetSource` (`conn_id` + `base_table`) bilgisini taşır; `canBindFilter` filtre kaynağını bununla karşılaştırır. Koşullar `POST /api/datasets/{id}/run` gövdesindeki `filters` alanıyla gider (en fazla 5; tablo veri setinin ana tablosu olmalı; sunucu RLS koşullarını bunların arkasına ekler). Eski veri seti widget'larında `datasetSource` yoksa veri seti yeniden seçilene kadar bağlama kutusu pasif kalır. Filtre yalnız veri setinin ana tablosundaki kolonlara uygulanır (join tabloları değil).
+
+## 12. Uygulama notu — Aşama 2: tarih aralığı (2026-12-14)
+
+- **Yapılan:** Filtre türü `date_range` (API `type: "select" | "date_range"`, dışa/içe aktarım tür korur, bilinmeyen tür reddedilir). Düzenlemede filtre kartında "Tür" seçicisi (Tekil seçim / Tarih aralığı); tür değişince o filtrenin aktif değeri sıfırlanır. Gösterim çubuğunda iki `<input type="date">` (başlangıç – bitiş), DISTINCT sorgusu çalıştırılmaz.
+- **Değer ve koşul:** Aktif değer `{from, to}` (`YYYY-MM-DD`, ikisi de isteğe bağlı). `buildFilterDefs` her uç için ayrı koşul üretir: `kolon >= from` ve `kolon < ertesi_gün(to)`. Geçersiz tarih (ör. `2024-02-30`) ve nesne olmayan değer yok sayılır.
+- **Sapma — bitiş ucu `<=` değil `< ertesi gün`:** Tasarım `<=` öneriyordu; ancak kolon zaman damgalıysa `<= '2024-01-20'` o günün 00:00'dan sonraki kayıtlarını dışarıda bırakır. `< '2024-01-21'` hem tarih hem zaman damgası kolonlarında bitiş gününü tam kapsar. Ertesi gün UTC üzerinden hesaplanır (saat dilimi kayması olmaz; artık yıl ve ay/yıl sınırları testlidir).
+- **Sınır:** Kaynak kolonun tarih/zaman türünde olması kullanıcı sorumluluğundadır; tür denetimi yapılmaz. Metin olarak saklanan ISO biçimli tarihler (`YYYY-MM-DD ...`) sözlük sırasıyla doğru çalışır; farklı biçimler (`GG.AA.YYYY`) çalışmaz. Hızlı ön ayarlar (son 7 gün, bu ay) ve göreli aralıklar yapılmadı.
+- **Doğrulama:** `tests/frontend/widget_filters.test.js` (19; `nextDay` ve `date_range` 6 yeni), `tests/frontend/dashboard_io_filters.test.js` (9), `tests/unit/test_dashboard_filters.py` (8). e2e (yerel): zaman damgalı 300 satırda aralık, yalnız başlangıç, yalnız bitiş ve temizleme toplamları SQLite'tan bağımsız hesapla eşleşti; bağsız KPI değişmedi; düzenleyicide tür seçimi kaydedildi (`type: date_range`).
+- **Kalan:** çoklu seçim, çapraz filtreleme (Aşama 4), filtre değerlerinin kalıcılığı, join tablosu kolonlarında filtre, tarih ön ayarları.

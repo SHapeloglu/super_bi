@@ -325,3 +325,5 @@ pre.sql-preview {
 .filter-def-card select, .filter-def-card input { width: 100%; }
 .filter-bind-box { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
 .filter-bind-row { display: flex; align-items: center; gap: 6px; }
+.dash-filter-range { display: flex; align-items: center; gap: 6px; }
+.dash-filter-range input { min-width: 130px; }
