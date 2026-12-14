@@ -21,6 +21,7 @@
   const MAX_NAME = 200;
   const MAX_FILTERS = 5;
   const FILTER_ID_RE = /^[A-Za-z0-9_-]{1,32}$/;
+  const FILTER_TYPES = new Set(["select", "date_range"]);
 
   /**
    * Dashboard nesnesini dışa aktarım biçimine çevirir. Yalnız kalıcı alanlar alınır (dashboard_id ve geçici alanlar atılır).
@@ -46,7 +47,7 @@
         color: o.color || "#378ADD",
       })),
       filters: (dash.filters || []).map((f) => ({
-        id: String(f.id), label: String(f.label), type: "select",
+        id: String(f.id), label: String(f.label), type: f.type === "date_range" ? "date_range" : "select",
         source: { conn_id: String(f.source.conn_id), table: String(f.source.table), column: String(f.source.column) },
       })),
     };
@@ -71,7 +72,9 @@
       const src = f.source || {};
       const ok = (v) => typeof v === "string" && v.length > 0 && v.length <= 200;
       if (!ok(src.conn_id) || !ok(src.table) || !ok(src.column)) throw new Error(`${i + 1}. filtre kaynağı eksik`);
-      return { id: f.id, label, type: "select", source: { conn_id: src.conn_id, table: src.table, column: src.column } };
+      const type = f.type === undefined ? "select" : f.type;
+      if (!FILTER_TYPES.has(type)) throw new Error(`${i + 1}. filtre türü desteklenmiyor: ${type}`);
+      return { id: f.id, label, type, source: { conn_id: src.conn_id, table: src.table, column: src.column } };
     });
   }
 

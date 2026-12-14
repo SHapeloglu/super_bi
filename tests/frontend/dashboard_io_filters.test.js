@@ -41,5 +41,16 @@ check("kaynak kolonu eksik filtre reddedilir", () => {
   const text = JSON.stringify({ ...IO.toExportObject({ ...base, filters: [bad] }) });
   assert.throws(() => IO.parseImport(text), /kaynağı eksik/);
 });
+check("date_range türü dışa/içe aktarmada korunur", () => {
+  const dr = { ...filter, id: "d1", type: "date_range" };
+  const text = JSON.stringify(IO.toExportObject({ ...base, filters: [dr] }));
+  assert.strictEqual(JSON.parse(text).filters[0].type, "date_range");
+  assert.strictEqual(IO.parseImport(text).body.filters[0].type, "date_range");
+});
+check("bilinmeyen filtre türü reddedilir", () => {
+  const text = JSON.stringify({ ...IO.toExportObject({ ...base, filters: [filter] }) });
+  const obj = JSON.parse(text); obj.filters[0].type = "bogus";
+  assert.throws(() => IO.parseImport(JSON.stringify(obj)), /türü desteklenmiyor/);
+});
 
 console.log(`\n${n} kontrol geçti`);

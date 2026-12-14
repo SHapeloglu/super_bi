@@ -2078,6 +2078,11 @@ function filterDefCard(f, onChange) {
   const src = f.source;
   const labelInput = el("input", { value: f.label, placeholder: "Filtre adı", maxlength: "100" });
   labelInput.addEventListener("change", () => { f.label = labelInput.value.trim() || f.label; });
+  const typeSel = el("select", {}, [
+    el("option", { value: "select", selected: f.type !== "date_range" ? "selected" : null }, "Tekil seçim"),
+    el("option", { value: "date_range", selected: f.type === "date_range" ? "selected" : null }, "Tarih aralığı"),
+  ]);
+  typeSel.addEventListener("change", () => { f.type = typeSel.value; delete state.dashFilterValues[f.id]; });
 
   const connSel = el("select", {}, [el("option", { value: "" }, "Bağlantı seçin…"),
     ...state.connections.map((c) => el("option", { value: c.conn_id, selected: c.conn_id === src.conn_id ? "selected" : null }, `${c.conn_id} (${c.database})`))]);
@@ -2132,6 +2137,7 @@ function filterDefCard(f, onChange) {
 
   return el("div", { class: "filter-def-card" }, [
     el("div", {}, [el("label", { class: "small" }, "Ad"), labelInput]),
+    el("div", {}, [el("label", { class: "small" }, "Tür"), typeSel]),
     el("div", {}, [el("label", { class: "small" }, "Bağlantı"), connSel]),
     el("div", {}, [el("label", { class: "small" }, "Tablo"), tableSel]),
     el("div", {}, [el("label", { class: "small" }, "Kolon"), colSel]),
@@ -2147,6 +2153,22 @@ function renderFilterBar() {
   const dash = state.currentDashboard;
   const bar = el("div", { class: "dash-filter-bar", id: "dash-filter-bar" });
   for (const f of dash.filters) {
+    if (f.type === "date_range") {
+      const cur = state.dashFilterValues[f.id] || {};
+      const from = el("input", { type: "date", value: cur.from || "" });
+      const to = el("input", { type: "date", value: cur.to || "" });
+      const apply = () => {
+        state.dashFilterValues[f.id] = (from.value || to.value) ? { from: from.value, to: to.value } : undefined;
+        refreshFilteredWidgets();
+      };
+      from.addEventListener("change", apply);
+      to.addEventListener("change", apply);
+      bar.appendChild(el("div", { class: "dash-filter-item" }, [
+        el("label", { class: "small" }, f.label),
+        el("div", { class: "dash-filter-range" }, [from, el("span", { class: "muted small" }, "–"), to]),
+      ]));
+      continue;
+    }
     const sel = el("select", {}, [el("option", { value: "" }, "Yükleniyor…")]);
     sel.disabled = true;
     bar.appendChild(el("div", { class: "dash-filter-item" }, [el("label", { class: "small" }, f.label), sel]));
@@ -2260,7 +2282,7 @@ function renderDashboardEditor(root) {
       const body = {
         name: dash.name, scale: dash.scale, page_w_mm: dash.page_w_mm, page_h_mm: dash.page_h_mm,
         objects: dash.objects,
-        filters: dash.filters.map((f) => ({ id: f.id, label: f.label, type: "select", source: { conn_id: f.source.conn_id, table: f.source.table, column: f.source.column } })),
+        filters: dash.filters.map((f) => ({ id: f.id, label: f.label, type: f.type === "date_range" ? "date_range" : "select", source: { conn_id: f.source.conn_id, table: f.source.table, column: f.source.column } })),
       };
       if (dash.dashboard_id) {
         await api.updateDashboard(dash.dashboard_id, body);

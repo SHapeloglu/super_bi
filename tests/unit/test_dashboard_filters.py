@@ -78,12 +78,17 @@ def t_api_benzersiz_kimlik():
 
 
 def t_api_gecersiz_kimlik_ve_tur():
-    for bad in ({"id": "f 1"}, {"id": "../x"}, {"type": "date_range"}, {"label": ""}):
+    for bad in ({"id": "f 1"}, {"id": "../x"}, {"type": "bogus"}, {"label": ""}):
         try:
             DashboardIn(name="x", filters=[_filter(1, **bad)])
         except ValidationError:
             continue
         raise AssertionError(f"geçersiz filtre kabul edildi: {bad}")
+
+
+def t_api_tarih_araligi_turu_gecerli():
+    d = DashboardIn(name="x", filters=[_filter(1, type="date_range")])
+    assert d.filters[0].type == "date_range"
 
 
 def t_api_varsayilan_bos():

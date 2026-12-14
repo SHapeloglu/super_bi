@@ -60,4 +60,36 @@ check("withFilters config yoksa null döner", () => {
   assert.strictEqual(WQ.withFilters(null, [filter], {}), null);
 });
 
+const dr = { id: "d1", label: "Tarih", type: "date_range", source: { conn_id: "c1", table: "satis", column: "tarih" } };
+const drCfg = { ...bound, filterBindings: { d1: true } };
+check("nextDay: ay/yıl/artık yıl sınırları", () => {
+  assert.strictEqual(WQ.nextDay("2024-01-31"), "2024-02-01");
+  assert.strictEqual(WQ.nextDay("2024-02-28"), "2024-02-29");
+  assert.strictEqual(WQ.nextDay("2023-02-28"), "2023-03-01");
+  assert.strictEqual(WQ.nextDay("2024-12-31"), "2025-01-01");
+});
+check("nextDay: geçersiz girdi null döner", () => {
+  for (const bad of ["", "2024-13-01", "2024-02-30", "abc", null, undefined, 5]) assert.strictEqual(WQ.nextDay(bad), null);
+});
+check("date_range: from+to => >= ve < ertesi gün", () => {
+  assert.deepStrictEqual(WQ.buildFilterDefs(drCfg, [dr], { d1: { from: "2024-01-01", to: "2024-01-31" } }), [
+    { table: "satis", column: "tarih", operator: ">=", value: "2024-01-01" },
+    { table: "satis", column: "tarih", operator: "<", value: "2024-02-01" },
+  ]);
+});
+check("date_range: yalnız bir uç verilirse yalnız o koşul", () => {
+  assert.deepStrictEqual(WQ.buildFilterDefs(drCfg, [dr], { d1: { from: "2024-03-05", to: "" } }),
+    [{ table: "satis", column: "tarih", operator: ">=", value: "2024-03-05" }]);
+  assert.deepStrictEqual(WQ.buildFilterDefs(drCfg, [dr], { d1: { from: "", to: "2024-03-05" } }),
+    [{ table: "satis", column: "tarih", operator: "<", value: "2024-03-06" }]);
+});
+check("date_range: geçersiz tarih ve düz string yok sayılır", () => {
+  assert.deepStrictEqual(WQ.buildFilterDefs(drCfg, [dr], { d1: { from: "x", to: "2024-99-99" } }), []);
+  assert.deepStrictEqual(WQ.buildFilterDefs(drCfg, [dr], { d1: "2024-01-01" }), []);
+  assert.deepStrictEqual(WQ.buildFilterDefs(drCfg, [dr], { d1: { from: "", to: "" } }), []);
+});
+check("date_range: bağlı olmayan widget'a uygulanmaz", () => {
+  assert.deepStrictEqual(WQ.buildFilterDefs(bound, [dr], { d1: { from: "2024-01-01", to: "2024-01-31" } }), []);
+});
+
 console.log(`\n${n} kontrol geçti`);

@@ -79,6 +79,20 @@
     return config.datasetId ? (config.datasetSource && config.datasetSource.table) : config.table;
   }
 
+  const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+  /**
+   * 'YYYY-MM-DD' tarihinin ertesi gününü aynı biçimde döner (UTC; saat dilimi kayması olmaz). Geçersizse null.
+   * Tarih aralığının üst sınırı '< ertesi gün' olarak kullanılır: böylece zaman damgalı kolonlarda bitiş gününün tüm kayıtları dahil olur.
+   */
+  function nextDay(iso) {
+    if (typeof iso !== "string" || !ISO_DATE.test(iso)) return null;
+    const d = new Date(`${iso}T00:00:00Z`);
+    if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== iso) return null;
+    d.setUTCDate(d.getUTCDate() + 1);
+    return d.toISOString().slice(0, 10);
+  }
+
   /**
    * Bir widget için aktif filtrelerden FilterDef listesi üretir. Yalnız bağlı (filterBindings), bağlanabilir,
    * değeri dolu filtreler girer. Koşul: kolon = filtrenin kaynak kolonu, operatör '='.
@@ -92,7 +106,16 @@
       if (!canBindFilter(config, f)) continue;
       const v = values ? values[f.id] : undefined;
       if (v === undefined || v === null || v === "") continue;
-      out.push({ table: queryTable(config), column: f.source.column, operator: "=", value: v });
+      const table = queryTable(config);
+      if (f.type === "date_range") {
+        // Değer: { from, to } (YYYY-MM-DD, ikisi de isteğe bağlı). Geçersiz tarih yok sayılır.
+        if (typeof v !== "object") continue;
+        if (v.from && ISO_DATE.test(v.from)) out.push({ table, column: f.source.column, operator: ">=", value: v.from });
+        const upper = nextDay(v.to);
+        if (upper) out.push({ table, column: f.source.column, operator: "<", value: upper });
+        continue;
+      }
+      out.push({ table, column: f.source.column, operator: "=", value: v });
     }
     return out;
   }
@@ -107,6 +130,6 @@
 
   return {
     AGG_FORMULA, MAX_GROUPS, isServerAgg, buildAggregateBody, readAggregateRows,
-    canBindFilter, queryTable, buildFilterDefs, withFilters,
+    canBindFilter, queryTable, nextDay, buildFilterDefs, withFilters,
   };
 });
