@@ -1,5 +1,7 @@
 # SuperBI
 
+
+> **Güncelleme (2026-12-15):** 2026-12-14'te canlıya alınan sertleştirmeler: giriş denemesi sınırı (`app/auth/login_limiter.py`; IP+kullanıcı başına 5, IP başına 20 başarısız deneme / 15 dk, 429), formül metin sabitlerinde `:` kaçırma, sorgu önbelleği üst sınırı `DATALENS_CACHE_MAX_ENTRIES` (varsayılan 200), nginx'te `/api/auth/login` hız sınırı ve güvenlik başlıkları (CSP şimdilik Report-Only). Filtrelerde çoklu seçim canlıdır. `superbi` konteyneri AutoSleep ile uyur (`Exited (0)` normaldir). Ayrıntı: `session.md`.
 > **Durum notu (2026-10-25 denetimi):** Canlı kurulum **Docker**'dır (`docker-compose.yml`, konteyner `superbi`, `127.0.0.1:8000`, `./data → /data`; AutoSleep ile uyur). systemd birimi pasiftir. Kodda README'de anlatılmayan parçalar vardır: `/api/analyze` (`app/api/analyze.py`), `granularity_analyzer.py`, `app/services/nlq/` (henüz hiçbir yerde içe aktarılmıyor) ve `DATALENS_JWT_EXPIRE_MINUTES` ortam değişkeni.
 
 Self-hosted, full-stack **Business Intelligence** platformu — Power BI / Qlik Sense'e açık kaynak, kendi sunucunuzda barındırılan bir alternatif.

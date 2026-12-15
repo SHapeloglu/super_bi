@@ -7,7 +7,7 @@ Son güncelleme: 2026-12-14. Kaynak: 2026-10-24 yorum taraması, 2026-10-25 md b
 ### Eksikler (Superset karşılaştırması, 2026-12-14; ayrıntı backlog.md)
 - [ ] Yedek geri yükleme testi: haftalık geri yükleme denemesi ve `DATALENS_DB_ENCRYPTION_KEY` yedek yeri (backlog 3.4).
 - [ ] Şema migration tablosu: `add_column_if_missing` yerine sürüm tablosu ve sıralı migration (Faz 3.5).
-- [ ] Native dashboard filtreleri — kalan: çoklu seçim, çapraz filtreleme (Aşama 4), filtre değerlerinin kalıcılığı, join tablosu kolonlarında filtre, tarih ön ayarları. Tekil seçim, veri seti bağlı widget'lar ve tarih aralığı canlıda (2026-12-14, PR #50/#51/#53); ayrıntı `docs/NATIVE_FILTRELER_TASARIM.md` §11-12.
+- [ ] Native dashboard filtreleri — kalan: çapraz filtreleme (Aşama 4), filtre değerlerinin kalıcılığı, join tablosu kolonlarında filtre, tarih ön ayarları. Tekil seçim, veri seti bağlı widget'lar, tarih aralığı ve çoklu seçim canlıda (2026-12-14, PR #50/#51/#53/#54/#55; kodda `multi_select` doğrulandı); ayrıntı `docs/NATIVE_FILTRELER_TASARIM.md` §11-12.
 - [ ] RLS kurallarının admin UI'da yönetimi.
 - [ ] Zamanlanmış CSV/XLSX raporları ve eşik uyarısı: SMTP sağlayıcısı kararı bekliyor. PNG sonra.
 - [ ] Semantik katman: kayıtlı ölçüler, filtre bağlamı, zaman karşılaştırması (Faz 2).
@@ -23,7 +23,7 @@ Son güncelleme: 2026-12-14. Kaynak: 2026-10-24 yorum taraması, 2026-10-25 md b
 - [x] Frontend `schema_name` ve `calculated_fields` gönderiyor (`dataset_payload.js`, 2026-11-09).
 - [x] Paylaşılan veri seti senaryosu (2026-11-25, yerel API): alıcı paylaşılan listeyi görüyor; izinli tablo kolonu 200, izinsiz tablo kolonu ve şema listesi 404; izinli tablo üzerinde veri seti kurulup çalıştı (200); izinsiz tablo ile veri seti 403. Tarayıcı (widget UI) testi hâlâ açık.
 - [x] Viewer UI: bağlantı formu ve yetkisiz düğmeler gizlendi (`role_gating.js`, 2026-11-09).
-- [x] Eski bağlantılar (2026-11-19): kalan 2 bağlantı (Oracle `e03988d1`, MSSQL `894d2704`) ve bağlı 2 veri seti (`ffc31fa6`, `e076fd42`; sahip viewer hesabı) silindi; yedek `/root/yedekler/legacy2-20261119-1628`. Silme uygulamanın repository sınıflarıyla yapıldı (paylaşım ve RLS kayıtları dahil). Canlı DB: 0 veri seti, 0 bağlantı, 2 kullanıcı. `DATALENS_ALLOWED_DB_HOSTS` konteynerde tanımlı.
+- [x] Eski bağlantılar (2026-11-19): kalan 2 bağlantı (Oracle `e03988d1`, MSSQL `894d2704`) ve bağlı 2 veri seti (`ffc31fa6`, `e076fd42`; sahip viewer hesabı) silindi; yedek `/root/yedekler/legacy2-20261119-1628`. Silme uygulamanın repository sınıflarıyla yapıldı (paylaşım ve RLS kayıtları dahil). Canlı DB (2026-11-19): 0 veri seti, 0 bağlantı, 2 kullanıcı. Güncel (2026-12-14 sunucu sayımı): 2 bağlantı (postgresql: `postgres-ortak`, `dq-postgres`), 2 veri seti (`predictions`, `DWH sağlık kayıtları`), 3 kullanıcı (apache admin hesabı 2026-12-07'de eklendi). `DATALENS_ALLOWED_DB_HOSTS` konteynerde tanımlı.
 - [x] Release `main`'e PR ile alındı (PR #1–#6).
 
 ### Test ve canlı doğrulama
@@ -38,7 +38,7 @@ Son güncelleme: 2026-12-14. Kaynak: 2026-10-24 yorum taraması, 2026-10-25 md b
 - [x] SuperBI AutoSleep eşiği 30 dk (2026-11-25, `ek_projeler.py` `zaman_asimi`); diğer siteler genel 5 dk eşiğinde kaldı.
 - [x] Dashboard manuel bağlama (`renderManualBinding`, grafik formu) yalnız sahibin bağlantılarını listeler ve sahip uçlarını kullanır; alıcı paylaşılan bağlantıyı bu yoldan göremez. Alıcının widget'ı veri seti üzerinden çalışır (kapsam kararı; kod değişmedi).
 - [x] `/opt/superbi` çalışma ağacı temiz; eski yama betikleri 2026-11-27'de repodan kaldırıldı (git geçmişinde).
-- [ ] `/root/superbi/backend/sbx/` ayrı ve eski kopya. Silme/arşiv kararı gerekli.
+- [x] `/root/superbi/backend/sbx/` eski kopya: silinmedi, `/root/yedekler/superbi-eski-sbx-20261130/` altında arşivlendi (2026-11-30). `/root/superbi/` içinde yalnız boş şablon md'ler (2026-11-08) ve `backend/sbx` kaldı; git deposu (commit yok), canlıyla ilgisi yok.
 - [x] Kök dizinde 0 baytlık `superbi.db`, `pbixdb`, `odoo_test` — 2026-11-27'de sunucudan silindi (gerçek DB `data/superbi.db`).
 
 ### Frontend (kalan)
@@ -116,5 +116,5 @@ Son güncelleme: 2026-12-14. Kaynak: 2026-10-24 yorum taraması, 2026-10-25 md b
 
 - Yedek ve deploy ayrıntıları: `session.md`.
 - Planlanmamış fikirler ve teknik borç: `backlog.md`.
-- [ ] **EN SON — Eski iki bağlantı ve bağlı veri setlerinin silinmesi:** Bağlantılar `e03988d1` (Oracle, XEPDB1) ve `894d2704` (MSSQL, AdventureWorks2022) — ikisi de `127.0.0.1` host'lu ve çalışmıyor; bağlı veri setleri `ds_employees` (`ffc31fa6`) ve `ds_SalesOrderDetail` (`e076fd42`). Ön koşullar: (1) veri sahiplerine bilgi verilmesi, (2) silme öncesi yedek (`legacy-cleanup-*` örneğindeki gibi), (3) Oracle/MSSQL için kaynak kararı (silmek mi, yeniden kurmak mı). Silme, bu üç koşul sağlanmadan yapılmaz.
+- [x] **(2026-11-19'da yapıldı; 2026-12-14 sunucuda bu iki kimlik yok) Eski iki bağlantı ve bağlı veri setlerinin silinmesi:** Bağlantılar `e03988d1` (Oracle, XEPDB1) ve `894d2704` (MSSQL, AdventureWorks2022) — ikisi de `127.0.0.1` host'lu ve çalışmıyor; bağlı veri setleri `ds_employees` (`ffc31fa6`) ve `ds_SalesOrderDetail` (`e076fd42`). Ön koşullar: (1) veri sahiplerine bilgi verilmesi, (2) silme öncesi yedek (`legacy-cleanup-*` örneğindeki gibi), (3) Oracle/MSSQL için kaynak kararı (silmek mi, yeniden kurmak mı). Silme, bu üç koşul sağlanmadan yapılmaz.
 - [x] Viewer bağlantı paylaşımı, ilk dilim (`feat/viewer-connection-share`): `use` izni + tablo listesi, 19 kontrol (`tests/access/test_connection_share.py`). Alıcı tablo seçici ve kolon ucu PR #20 ile `main`e girdi, `superbi` canlıda (2026-11-25). Açık: dashboard widget yolu, analiz/ilişki önerileri paylaşılan bağlantı için.

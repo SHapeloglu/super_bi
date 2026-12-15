@@ -226,3 +226,13 @@ Kayıtlar tarih sırasıyla (eskiden yeniye). Eski `docs/SESSION.md` kayıtları
 - HSTS `max-age` birkaç gün sonra artırılabilir (şu an 86400).
 - Sunucudaki `main`, 12:13:15'te `pull --ff-only` ile ilerlemişti; cron/timer/hook bulunamadı. Elle çalıştırıldığı varsayılıyor, doğrulanmadı.
 - Push/merge yalnız kod için yapıldı; bu kayıt dosyaları `fix/guvenlik-sertlestirme` dalında ve henüz `main`de değil.
+
+## 2026-12-14 — md denetimi (belge güncellemesi)
+
+- task.md kodla/sunucuyla karşılaştırıldı: çoklu seçim filtresi canlıda (PR #54/#55), `/root/superbi/backend/sbx` arşivi ve eski iki bağlantının silinmesi kapalı olarak işaretlendi, canlı DB sayımı (2 bağlantı, 2 veri seti, 3 kullanıcı) eklendi. Önceki kopyalar `*.md.yedek-20261214`.
+- Düzeltme: yukarıdaki kayıt "kayıt dosyaları main'de değil" diyordu; `4be766b` (kayıt commit'i) `main`'de, sunucu çalışma ağacı temiz. Konteyner `running` (AutoSleep ile uyuyabilir).
+
+## 2026-12-15 — md denetimi (ikinci geçiş)
+
+- Doğrulandı: `main` HEAD `4be766b`; konteyner `superbi` şu an `Exited (0)` (AutoSleep; 2026-12-14 kaydındaki "running" anlık durumdu), `restart: unless-stopped`; systemd `superbi` inactive. `/` diski %84 (bölüm büyütüldü). Yeni kod değişikliği yok.
+- README'ye 2026-12-14 sertleştirme ve çoklu seçim notu eklendi. README'nin systemd bölümü hâlâ referans amaçlıdır (canlı kurulum Docker).
