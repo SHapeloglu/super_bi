@@ -13,3 +13,6 @@ odoo_test
 *.bak_*
 *.zip
 .env
+*.yedek-*
+*.yedek
+*.log
