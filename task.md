@@ -5,7 +5,7 @@ Son güncelleme: 2026-12-30 (açık operasyon maddeleri eklendi). Kaynak: 2026-1
 ## 🔜 Sıradaki
 
 ### Eksikler (Superset karşılaştırması, 2026-12-14; ayrıntı backlog.md)
-- [ ] Yedek geri yükleme testi: haftalık geri yükleme denemesi ve `DATALENS_DB_ENCRYPTION_KEY` yedek yeri (backlog 3.4).
+- [x] Yedek geri yükleme testi (2026-12-30): `superbi_2026-12-30_030001.db.gz` açıldı (`352 KB`), `PRAGMA integrity_check = ok`, 11 tablo sağlam. `DATALENS_DB_ENCRYPTION_KEY` `.env` içinde ve restic kapsamında (`find /opt -maxdepth 3 -name .env`). `/opt/superbi/backups` da `restic_yedek.sh` yol listesine eklendi (yedek `.yedek-20261230-superbi`). Kalan: ilk gece (`2026-12-31 04:30` sonrası) snapshot'ta görünürlüğü doğrula ve haftalık rutine bağla.
 - [ ] Şema migration tablosu: `add_column_if_missing` yerine sürüm tablosu ve sıralı migration (Faz 3.5).
 - [ ] Native dashboard filtreleri — kalan: çapraz filtreleme (Aşama 4), filtre değerlerinin kalıcılığı, join tablosu kolonlarında filtre, tarih ön ayarları. Tekil seçim, veri seti bağlı widget'lar, tarih aralığı ve çoklu seçim canlıda (2026-12-14, PR #50/#51/#53/#54/#55; kodda `multi_select` doğrulandı); ayrıntı `docs/NATIVE_FILTRELER_TASARIM.md` §11-12.
 - [ ] RLS kurallarının admin UI'da yönetimi.
@@ -22,8 +22,8 @@ Son güncelleme: 2026-12-30 (açık operasyon maddeleri eklendi). Kaynak: 2026-1
 
 ### Güvenlik ve yetki (2026-11-09 açık kalanlar)
 - [x] Güvenlik sertleştirme (2026-12-14, `session.md` aynı tarih): formül `:` enjeksiyonu, giriş hız sınırı + kullanıcı adı zamanlama düzeltmesi, akış bloklaması, önbellek üst sınırı, nginx güvenlik başlıkları, `/api/auth/login` istek sınırı. Canlıda.
-- [ ] CSP: `Content-Security-Policy-Report-Only` ihlalleri kontrol edilip `enforce`a geçilecek (nginx `snippets/superbi-security-headers.conf`).
-- [ ] HSTS `max-age` 86400 → 31536000 (birkaç gün izlendikten sonra).
+- [x] CSP (2026-12-30): Frontend tarandı (0 inline script/handler/eval). `app.js:2494` `world.json` için `cdn.jsdelivr.net` kullandığından `connect-src 'self' https://cdn.jsdelivr.net` eklenerek `Content-Security-Policy` (enforce) moduna geçildi (`snippets/superbi-security-headers.conf`, yedek `.yedek-20261230`). Canlı `HTTP/2 200` doğrulandı.
+- [x] HSTS (2026-12-30): `max-age=86400` → `max-age=31536000` yapıldı, `nginx -t` + reload ve canlı `HTTP/2 200` doğrulandı.
 - [ ] Sunucudaki `main`'in 2026-12-14 12:13'te `pull --ff-only` ile ilerlemesinin kaynağı doğrulanacak (cron/timer/hook bulunamadı). Güvenlik commit'leri `7aad394` ve `d078a91` için kalıcı olup olmayacağına dair karar kaydı yok.
 - [ ] 2026-12-14 ~12:19 CET'te canlıda 127.0.0.1 üzerinden 14 isteklik 429 dizisinin kaynağı bulunamadı (repo testlerinde canlıya HTTP isteği yok).
 - [ ] Sunucuda yalnız `superbi:latest` kalmış (2026-12-30); 2026-12-14 geri dönüş etiketlerinin (`pre-security`, `pre-multiselect`, `pre-daterange`) kim tarafından kaldırıldığı bilinmiyor. Tar yedeği `/root/yedekler/superbi-imajlar-20261215.tar` mevcut.
