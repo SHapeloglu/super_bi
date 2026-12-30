@@ -1,6 +1,6 @@
 # task.md — SuperBI Görevler
 
-Son güncelleme: 2026-12-14. Kaynak: 2026-10-24 yorum taraması, 2026-10-25 md birleştirmesi, 2026-11-08/09 güvenlik fazı ve release. Bu dosyadaki tarih çelişkileri (eski kayıtlarda) düzeltilmedi; güncel durum en yeni bölümdedir.
+Son güncelleme: 2026-12-30 (açık operasyon maddeleri eklendi). Kaynak: 2026-10-24 yorum taraması, 2026-10-25 md birleştirmesi, 2026-11-08/09 güvenlik fazı ve release. Bu dosyadaki tarih çelişkileri (eski kayıtlarda) düzeltilmedi; güncel durum en yeni bölümdedir.
 
 ## 🔜 Sıradaki
 
@@ -15,11 +15,18 @@ Son güncelleme: 2026-12-14. Kaynak: 2026-10-24 yorum taraması, 2026-10-25 md b
 - [ ] Gösterge (gauge) grafik türü; pivot ve ısı haritası iki boyutlu veri modeli gerektirir.
 - [ ] README ve belgelerde yeni özellikler (XLSX, JSON aktarımı, huni, drill-down).
 
+### Operasyon: yedek (2026-12-30)
+- [ ] restic deposunun (`/root/yedekler/restic-repo`) D: `YEDEK1T\restic-repo` kopyası doğrulanacak: son rsync kod 23 ile bitti (4 dosyada rename hatası), doğrulama geçişi SSH kopmasıyla yarım kaldı, `restic check` çalıştırılmadı. Doğrulanmadan sunucudaki yedekler silinmez.
+- [ ] `gece` saklama politikası şu an `--keep-daily 14 --keep-weekly 8 --keep-monthly 12` (`/opt/yedek/restic_yedek.sh`). 7/4/6'ya indirme, kopya doğrulandıktan sonra kullanıcı onayıyla.
+- [ ] `dq-secrets` (35) ve `dq-docs` (33) snapshot'larının saklama süresi dq projesi sahibinin kararı; bekliyor.
+
 ### Güvenlik ve yetki (2026-11-09 açık kalanlar)
 - [x] Güvenlik sertleştirme (2026-12-14, `session.md` aynı tarih): formül `:` enjeksiyonu, giriş hız sınırı + kullanıcı adı zamanlama düzeltmesi, akış bloklaması, önbellek üst sınırı, nginx güvenlik başlıkları, `/api/auth/login` istek sınırı. Canlıda.
 - [ ] CSP: `Content-Security-Policy-Report-Only` ihlalleri kontrol edilip `enforce`a geçilecek (nginx `snippets/superbi-security-headers.conf`).
 - [ ] HSTS `max-age` 86400 → 31536000 (birkaç gün izlendikten sonra).
-- [ ] Sunucudaki `main`'in 2026-12-14 12:13'te `pull --ff-only` ile ilerlemesinin kaynağı doğrulanacak (cron/timer/hook bulunamadı).
+- [ ] Sunucudaki `main`'in 2026-12-14 12:13'te `pull --ff-only` ile ilerlemesinin kaynağı doğrulanacak (cron/timer/hook bulunamadı). Güvenlik commit'leri `7aad394` ve `d078a91` için kalıcı olup olmayacağına dair karar kaydı yok.
+- [ ] 2026-12-14 ~12:19 CET'te canlıda 127.0.0.1 üzerinden 14 isteklik 429 dizisinin kaynağı bulunamadı (repo testlerinde canlıya HTTP isteği yok).
+- [ ] Sunucuda yalnız `superbi:latest` kalmış (2026-12-30); 2026-12-14 geri dönüş etiketlerinin (`pre-security`, `pre-multiselect`, `pre-daterange`) kim tarafından kaldırıldığı bilinmiyor. Tar yedeği `/root/yedekler/superbi-imajlar-20261215.tar` mevcut.
 - [x] Frontend `schema_name` ve `calculated_fields` gönderiyor (`dataset_payload.js`, 2026-11-09).
 - [x] Paylaşılan veri seti senaryosu (2026-11-25, yerel API): alıcı paylaşılan listeyi görüyor; izinli tablo kolonu 200, izinsiz tablo kolonu ve şema listesi 404; izinli tablo üzerinde veri seti kurulup çalıştı (200); izinsiz tablo ile veri seti 403. Tarayıcı (widget UI) testi hâlâ açık.
 - [x] Viewer UI: bağlantı formu ve yetkisiz düğmeler gizlendi (`role_gating.js`, 2026-11-09).

@@ -1,6 +1,6 @@
 # backlog.md — SuperBI Fikirler ve Teknik Borç
 
-Son güncelleme: 2026-11-09. Kaynak: eski `docs/BACKLOG.md` (2026-10-25 birleştirmesi). Burada yalnız planlanmamış maddeler; planlananlar `task.md` 🔜 bölümünde, tamamlananlar `task.md` ✅ bölümünde.
+Son güncelleme: 2026-12-14 (Superset karşılaştırması eklendi). Kaynak: eski `docs/BACKLOG.md` (2026-10-25 birleştirmesi). Burada yalnız planlanmamış maddeler; planlananlar `task.md` 🔜 bölümünde, tamamlananlar `task.md` ✅ bölümünde.
 
 ## Özellik fikirleri
 

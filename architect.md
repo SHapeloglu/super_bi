@@ -1,6 +1,6 @@
 # architect.md — SuperBI Mimarisi
 
-Durum: 2026-11-09 (release `127c74d`). Önceki sürüm 2026-10-25'ti. Bu dosya kodla doğrulandı (`app/` altında grep, `release/2026-11-09`). Eski `docs/ARCHITECTURE.md` (2026-09-16) bu dosyaya birleştirildi.
+Durum: 2026-12-30. Temel bölümler 2026-11-09 kodu (release `127c74d`) ile doğrulanmıştı; 2026-12-14 eklemeleri (dashboard filtreleri, giriş sınırı, formül `:` kaçırma, önbellek sınırı) `app/` altında grep ile doğrulandı (Güvenlik modeli ve Dashboard Filtreleri bölümleri). Önceki sürüm 2026-10-25'ti. Eski `docs/ARCHITECTURE.md` (2026-09-16) bu dosyaya birleştirildi.
 
 ## Bileşenler
 
@@ -57,13 +57,15 @@ Modüller (`/opt/superbi/app`), öne çıkanlar:
 - **Satır seviyesi güvenlik (RLS):** kurallar (`row_rules`) veri setine bağlıdır ve sorguya `FilterDef` olarak eklenir. Admin kuralları atlar. Kural bir kullanıcı özniteliğine (`user_attributes`) bağlıysa ve öznitelik eksikse istek 403 ile durur (fail-closed). Veri seti silinince kuralları da silinir.
 - **Dashboard:** dashboard'a ait satır kuralı yok; widget'lar paylaşılan veri setini `/run` ucundan alır, dolayısıyla veri seti kuralları geçerlidir.
 - **Açılış:** eksik zorunlu sır varsa uygulama başlamaz; yalnız değişken adları loglanır.
-- **Formül güvenliği:** `;` içeren SBX/SQL formülleri reddedilir (sürümden bağımsız).
+- **Formül güvenliği:** `;` içeren SBX/SQL formülleri reddedilir (sürümden bağımsız). Formül metin sabitlerindeki `:` kaçırılır (`sql_builder.py`); SQLAlchemy `text()` aksi halde bunu bağlama parametresi sanıp değeri sabitin içine yerleştiriyordu (2026-12-14).
+- **Giriş koruması:** `app/auth/login_limiter.py` bellek içi, süreç başına; kayan pencerede başarısız denemeler sayılır: (IP, kullanıcı adı) başına 5, IP başına 20, pencere 900 sn; aşılınca 429 + `Retry-After`. Anahtar kullanıcı adı tek başına değil, başkasının hesabı kilitlenemesin diye. Kullanıcı yoksa da scrypt çalışır (zamanlama sızıntısı yok). `X-Real-IP` yalnız 10/8, 172.16/12, 192.168/16, fc00::/7 ve loopback eşlerden kabul edilir. Ayarlar: `DATALENS_LOGIN_MAX_FAILS`, `DATALENS_LOGIN_MAX_FAILS_PER_IP`, `DATALENS_LOGIN_WINDOW_SECONDS`. Konteyner yeniden başlarsa sayaçlar sıfırlanır; nginx `limit_req` ikinci katmandır.
+- **Sorgu önbelleği:** üst sınır `DATALENS_CACHE_MAX_ENTRIES` (varsayılan 200); süresi dolanlar yazımda silinir.
 
 ## Dağıtım
 
 - `docker-compose.yml`: servis `superbi`, `image: superbi:latest`, `restart: unless-stopped`, `mem_limit: 384m`, port `127.0.0.1:8000:8000`, ağ `ortak-db` (external), `env_file: .env`.
 - Veri: `./data` → `/data`. SQLite dosyası: `/opt/superbi/data/superbi.db`. Günlük yedek: `scripts/backup.sh` → `/opt/superbi/backups/superbi_YYYY-MM-DD_030001.db.gz` (her gece 03:00; 14 günden eski yedekler silinir).
-- Deploy öncesi yedek: `/root/yedekler/predeploy-YYYYMMDD-HHMM/` (`env`, `superbi.db`) ve imaj etiketi `superbi:pre-*-YYYYMMDD-HHMM`. Son deploy: `superbi:latest` 2026-11-09 12:55 CET; geri dönüş etiketi `superbi:pre-merge-20261109-1255`.
+- Deploy öncesi yedek: `/root/yedekler/predeploy-YYYYMMDD-HHMM/` (`env`, `superbi.db`) ve imaj etiketi `superbi:pre-*-YYYYMMDD-HHMM`. Son kod deploy'u 2026-12-14 (`superbi:latest`, `main` `d078a91`; sonraki commit'ler yalnız md). Eski geri dönüş etiketleri (`pre-merge-20261109-1255`, 2026-12-14 etiketleri) 2026-12-30'da sunucuda yok; imaj tar yedeği `/root/yedekler/superbi-imajlar-20261215.tar`.
 - Ortam değişkenleri (yalnız adlar; değerler `.env`'de, git ve md'de yok):
 
 | Değişken | Zorunlu | Not |
@@ -175,6 +177,10 @@ Opsiyonel (ileride, varsayılan kapalı): BYOK LLM fallback — yalnız kalıp d
 Dashboard, mm cinsinden serbest konumlu bir "sayfa": `page_w_mm=297`, `page_h_mm=210`. Widget: `{id, type, x, y, w, h, title, query_id, color}`. Koordinatlar 297x210 referansına göre oranlı ölçeklenir.
 
 Şablonlar: classic (Klasik), focus (Odak Grafik), metrics (Metrik Yoğun), grid (Izgara), mixed (Karma) + Boş. "+ Yeni Dashboard" ile seçilir; mevcut dashboard'da toolbar'dan "Şablon Uygula".
+
+## Dashboard Filtreleri
+
+Dashboard başına en fazla 5 filtre; `dashboards.filters_json` içinde saklanır (`DashboardFilterIn`, `app/api/dashboard.py`). Tür: `select` (tekil, `=`), `multi_select` (tek `IN`; boş/null atılır, 0 korunur), `date_range` (`>= başlangıç` ve `< bitişin ertesi günü`, UTC; zaman damgası kolonlarında gün sonu kaçmasın diye). Widget bir filtreye `filterBindings: {filtreId: true}` ile bağlanır; bağlanabilmesi için bağlantı + tablo ya da veri seti kaynağı gerekir. Filtre değerleri kaydedilmez. Veri seti `/run` ucu en çok 10 filtre koşulu alır (5 filtre; tarih aralığı 2 koşul üretir). Dışa/içe aktarmada (`dashboard_io.js`) tür korunur, bilinmeyen tür reddedilir. Ayrıntı ve kalan işler (çapraz filtreleme, kalıcı varsayılan): `docs/NATIVE_FILTRELER_TASARIM.md` §11-13, `task.md`.
 
 ## Undo/Redo
 

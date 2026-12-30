@@ -14,7 +14,7 @@ SuperBI: self-hosted BI platformu (Power BI / Qlik Sense alternatifi). FastAPI +
 
 ## Konum
 
-- **Çalışma kopyası (tek kaynak):** `/opt/superbi` — git deposu. Canlı kod `release/2026-11-09` ile birebir; güncel commit için `git log -1`. `main` bu release'i içerir (PR ile birleştirilir). Özellik dalları `/opt/superbi-wt/<ad>` worktree'lerinde; iş bitince temizlenir.
+- **Çalışma kopyası (tek kaynak):** `/opt/superbi` — git deposu. Canlı kod `main` ile birebir (2026-12-30 doğrulaması: sunucu ve GitHub `2ce0db9`; 2026-12-14 sertleştirme ve çoklu seçim filtresi dahil); güncel commit için `git log -1`. `release/2026-11-09` önceki sabit noktaydı. `main`e PR ile birleştirilir. Özellik dalları `/opt/superbi-wt/<ad>` worktree'lerinde; iş bitince temizlenir.
 - `/root/superbi/` — yalnız `backend/sbx/` içeriyor (eski/ayrı kopya; `compiler.py` `/opt/superbi/app/services/sbx_compiler.py` ile aynı değil). Canlı kaynak sayılmaz; değiştirilmeden bırakılır.
 - Canlı alan adı: `superbi.bidanismanlik.com.tr` (host nginx: `/` → `frontend/`, `/api/` → `127.0.0.1:8000`).
 
@@ -33,7 +33,7 @@ docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' superbi
 ## Kurallar
 
 - Canlıya dokunan işlemler (restart, deploy, nginx) kullanıcı onayıyla yapılır.
-- Deploy: önce `/root/yedekler/predeploy-YYYYMMDD-HHMM/` yedeği ve `superbi:pre-*-YYYYMMDD-HHMM` imaj etiketi; sonra `docker compose up -d --build`. Geri dönüş etiketli imajla yapılır.
+- Deploy: önce `/root/yedekler/predeploy-YYYYMMDD-HHMM/` yedeği ve `superbi:pre-*-YYYYMMDD-HHMM` imaj etiketi; sonra `docker compose up -d --build`. Geri dönüş etiketli imajla yapılır. Not (2026-12-30): sunucuda yalnız `superbi:latest` kalmış; 2026-12-14 etiketlerinin (`pre-security`, `pre-multiselect`, `pre-daterange`) kaldırılma nedeni bilinmiyor. İmajların tar yedeği `/root/yedekler/superbi-imajlar-20261215.tar` (kopyası D: `YEDEK1T` altında).
 - Test: önce sandbox'ta doğrula (`make test`), sonra canlıya al. Görevler sıralı tamamlanır (hatasız, tam test → production).
 - `sqlglot==25.34.1` sabit; hiçbir zaman yükseltilmez. Yükseltme SBX derlemesini kırar; yükseltmeden önce `expression_builder` güvenlik testleri çalıştırılır.
 - `_p()` parantez helper'ı SBX derleyicisinde zorunlu; kaldırılmaz. Elle inşa edilen sqlglot expression'larında SQL'e `exp.Paren()` ile sarılmadan parantez garanti değil.
@@ -67,7 +67,7 @@ docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' superbi
 - **Çok şemalı DB'ler (MSSQL/PostgreSQL):** `?schema=` parametresi var. AdventureWorks2022 gibi named-schema DB'lerde asıl tablolar dbo DIŞINDA (Sales, Production, Person, HumanResources, Purchasing).
 - **Şema desteği:** `schema_name` ve `calculated_fields` Sorgu Oluşturucu'da, dataset backend'inde ve "Dataset Olarak Kaydet" payload'ında var (2026-11-09). Eski sınır notu kapandı.
 - **Fernet anahtarı:** `DATALENS_DB_ENCRYPTION_KEY` yedeklenmeli (JWT secret gibi). Kaybolursa kayıtlı parolalar kurtarılamaz. Anahtar DB dosyasından ayrı tutulur.
-- **Zorunlu ortam değişkenleri:** `DATALENS_JWT_SECRET`, `DATALENS_DB_ENCRYPTION_KEY`, `DATALENS_DB` (eksikse uygulama açılmaz). Kayıt kapalı (`DATALENS_ALLOW_REGISTER`), SQLite kökü (`DATALENS_SQLITE_ROOT`) ve DB host listesi (`DATALENS_ALLOWED_DB_HOSTS`) ayrı kurallardır. Değerleri yazılmaz.
+- **Zorunlu ortam değişkenleri:** `DATALENS_JWT_SECRET`, `DATALENS_DB_ENCRYPTION_KEY`, `DATALENS_DB` (eksikse uygulama açılmaz). Kayıt kapalı (`DATALENS_ALLOW_REGISTER`), SQLite kökü (`DATALENS_SQLITE_ROOT`) ve DB host listesi (`DATALENS_ALLOWED_DB_HOSTS`) ayrı kurallardır. Giriş sınırı isteğe bağlı ayarları: `DATALENS_LOGIN_MAX_FAILS` (5), `DATALENS_LOGIN_MAX_FAILS_PER_IP` (20), `DATALENS_LOGIN_WINDOW_SECONDS` (900); sorgu önbelleği üst sınırı `DATALENS_CACHE_MAX_ENTRIES` (200). Değerleri yazılmaz.
 - **Kapasite (eski kayıt 2026-09-16):** 7.8 GB RAM, swap dolu, 12 konteyner. DuckDB ingest öncesi RAM planlaması şart; büyümede 16 GB+ veya ayrı VPS. Güncel değer doğrulanmalı.
 - **Dokümantasyon senkron kaybı:** bkz. Kurallar.
 
@@ -103,4 +103,4 @@ docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' superbi
 
 ---
 
-Son güncelleme: 2026-11-25 (SuperBI AutoSleep 30 dk, Faz planı backlog'a taşındı, GELISTIRME v2 kaldırıldı).
+Son güncelleme: 2026-12-30 (canlı kod `main`; giriş sınırı ve önbellek ortam değişkenleri; kaldırılmış geri dönüş etiketleri notu). Önceki: 2026-11-25 (AutoSleep 30 dk, Faz planı backlog'a taşındı).

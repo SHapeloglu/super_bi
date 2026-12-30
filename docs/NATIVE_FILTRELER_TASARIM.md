@@ -1,6 +1,6 @@
 # Native dashboard filtreleri — tasarım notu
 
-Durum: taslak, onay bekliyor. Tarih: 2026-12-14. Kaynak: Superset karşılaştırması (`task.md` 🔜, `backlog.md`). Bu not kod yazmadan önce kapsamı ve kararları sabitler.
+Durum: uygulandı (Aşama 1-3: tekil seçim, veri seti bağlı widget'lar, tarih aralığı, çoklu seçim; canlıda 2026-12-14). §1-10 ilk taslaktır, gerçekleşen davranış için §11-13. Tarih: 2026-12-14. Kaynak: Superset karşılaştırması (`task.md` 🔜, `backlog.md`). Bu not kod yazmadan önce kapsamı ve kararları sabitler.
 
 ## 1. Amaç
 
