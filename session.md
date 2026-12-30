@@ -276,3 +276,10 @@ Kayıtlar tarih sırasıyla (eskiden yeniye). Eski `docs/SESSION.md` kayıtları
 - `backups/superbi_2026-12-30_030001.db.gz` geçici dosyaya açıldı (`352 KB`), `PRAGMA integrity_check` → `ok`, 11 tablo doğrulandı (`users: 3`, `connections: 2`, `datasets: 2`, `dashboards: 2`, `datasets_relationships: 91`, `table_profiles: 107`, `query_history: 2`). Geçici dosya silindi.
 - `/opt/yedek/restic_yedek.sh` kontrol edildi: `/opt/superbi/.env` (`DATALENS_DB_ENCRYPTION_KEY` dahil) zaten kapsamdaydı ancak `/opt/superbi/backups` eksikti (`-not -path '*/data/*'`).
 - `/opt/yedek/restic_yedek.sh` yedeklenip (`.yedek-20261230-superbi`) `echo /opt/superbi/backups` eklendi (`bash -n` temiz). `task.md` güncellendi.
+
+## 2026-12-30 — Çapraz filtreleme (Aşama 4), sunucudan GitHub'a alındı
+
+- `feat/cross-filter` (`fb44f42`) ve `3589537` (CSP enforce, HSTS, geri yükleme testi) sunucuda `/opt/superbi` `main`ine doğrudan fast-forward ile girmişti, GitHub'da yoktu. Sunucudan yerel kopyaya `git fetch` ile alındı, PR ile `main`e birleştirildi.
+- Doğrulama: `tests/frontend/*.test.js` 15 dosyanın hepsi geçti (çapraz filtre 10 test); `node --check` temiz. Tarayıcıda denenmedi.
+- Not: `frontend/` nginx tarafından doğrudan sunulduğundan, konteyner yeniden kurulmadan bu frontend değişikliği canlıda etkin olabilir.
+- Bu kodun deploy yedeği (`predeploy-*`) ve imaj etiketi alınmamıştı; geri dönüş için git geçmişi kullanılır.

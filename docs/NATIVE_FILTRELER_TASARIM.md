@@ -122,3 +122,11 @@ Sapma 2 kapandı: veri setiyle çalışan widget'lar da bağlanabilir. Widget ay
 - **Sınır:** Çok sayıda değer seçilirse IN listesi uzar (en çok 200 değer; MSSQL parametre sınırı 2100'ün altında). Seçenek listesinde arama kutusu yok.
 - **Doğrulama:** `widget_filters.test.js` (23), `dashboard_io_filters.test.js` (10), `test_dashboard_filters.py` (9), `test_dataset_run.py` sınır testi (10 geçer / 11 reddedilir). e2e (yerel): manuel ve veri seti bağlı KPI'lar tek seçim, iki seçim, bir çıkarma ve hepsini kaldırma adımlarında doğru toplamı verdi; bağsız KPI değişmedi. Önceki select, tarih aralığı ve editör e2e'leri regresyonsuz.
 - **Kalan:** çapraz filtreleme (Aşama 4), filtre değerlerinin kalıcılığı, join tablosu kolonlarında filtre, tarih ön ayarları.
+
+## 14. Uygulama notu — Çapraz filtreleme, Aşama 4 (2026-12-30)
+
+- Gösterim modunda grafik etiketine tıklanınca, etiket kolonu (`labelCol`) ile aynı bağlantı/tablo/kolondaki `select` veya `multi_select` filtresi bulunur (`WidgetQuery.findCrossFilter`) ve değeri değişir. `date_range` çapraz filtrelenmez.
+- `select`: aynı değere tekrar tıklayınca filtre temizlenir. `multi_select`: değer varsa çıkarılır, yoksa eklenir; liste boşalırsa filtre kalkar. ECharts etiketi her zaman metin olduğundan, seçenekler yüklüyse sayısal tür korunur (`matchFilterOption`).
+- Shift+tık, eşleşen filtre yoksa ve düzenleme modunda eski davranış (ham satır penceresi, `openDrillDetail`) sürer.
+- Filtre çubuğuna aktif filtre varken "Filtreleri temizle" düğmesi eklendi.
+- Testler: `tests/frontend/cross_filter.test.js` (10). Tarayıcı e2e doğrulaması yapılmadı.
