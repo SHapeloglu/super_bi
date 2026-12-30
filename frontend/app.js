@@ -2193,7 +2193,31 @@ function renderFilterBar() {
       handleApiError(e, `${f.label} seçenekleri alınamadı`);
     });
   }
+  const hasActive = dash.filters.some((f) => {
+    const v = state.dashFilterValues[f.id];
+    if (v === undefined || v === null || v === "") return false;
+    if (Array.isArray(v)) return v.length > 0;
+    if (typeof v === "object") return !!(v.from || v.to);
+    return true;
+  });
+  if (hasActive) {
+    const clearBtn = el("button", { class: "btn btn-sm ghost", type: "button", title: "Tüm aktif dashboard filtrelerini temizle" }, "Filtreleri temizle");
+    clearBtn.addEventListener("click", () => {
+      state.dashFilterValues = {};
+      rerenderFilterBar();
+      refreshFilteredWidgets();
+    });
+    bar.appendChild(el("div", { class: "dash-filter-item dash-filter-clear" }, [el("label", { class: "small" }, "\u00a0"), clearBtn]));
+  }
   return bar;
+}
+
+/** Gösterim modundaki filtre çubuğunu yerinde yeniden çizer (çapraz filtre / temizleme sonrası senkron için). */
+function rerenderFilterBar() {
+  const cur = qs("#dash-filter-bar");
+  const dash = state.currentDashboard;
+  if (!cur || !dash || !state.dashViewMode || !dash.filters || !dash.filters.length) return;
+  cur.replaceWith(renderFilterBar());
 }
 
 /**
@@ -2848,7 +2872,21 @@ async function renderWidgetChart(obj, bodyEl) {
       chartInstances.set(obj.id, chart);
       if (DRILL_TYPES.has(obj.type)) {
         chart.on("click", (p) => {
-          if (typeof p.name === "string" && p.name !== "") openDrillDetail(obj, config, p.name);
+          if (typeof p.name !== "string" || p.name === "") return;
+          const dash = state.currentDashboard;
+          const isShift = !!(p.event && p.event.event && p.event.event.shiftKey);
+          const cf = (state.dashViewMode && !isShift && dash && dash.filters && dash.filters.length)
+            ? WidgetQuery.findCrossFilter(getWidgetConfig(obj), dash.filters, config.labelCol)
+            : null;
+          if (cf) {
+            const optKey = `${cf.source.conn_id}|${cf.source.table}|${cf.source.column}`;
+            const val = WidgetQuery.matchFilterOption(state.dashFilterOptions[optKey], p.name);
+            state.dashFilterValues[cf.id] = WidgetQuery.toggleCrossFilterValue(cf, state.dashFilterValues[cf.id], val);
+            rerenderFilterBar();
+            refreshFilteredWidgets();
+            return;
+          }
+          openDrillDetail(obj, config, p.name);
         });
       }
 

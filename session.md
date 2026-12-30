@@ -259,3 +259,27 @@ Kayıtlar tarih sırasıyla (eskiden yeniye). Eski `docs/SESSION.md` kayıtları
 - GitHub `origin/main`, sunucu `/opt/superbi` ve yerel kopya `2ce0db9`; 10 md dosyasının sha256 özeti GitHub ile sunucuda aynı, sunucuda commit'siz değişiklik yok. Konteyner `Exited (0)` (AutoSleep).
 - Bulunan sapmalar düzeltildi: `CLAUDE.md` "canlı kod `release/2026-11-09`" bilgisi; `architect.md` (filtreler, giriş sınırı, önbellek sınırı, deploy notu); `README.md` giriş sınırı ortam değişkenleri; `backlog.md` tarihi; tasarım notunun "taslak" durumu; `task.md` açık operasyon maddeleri.
 - Sunucuda yalnız `superbi:latest` kalmış; 2026-12-14 geri dönüş etiketlerinin kaldırılma nedeni bilinmiyor.
+
+
+## 2026-12-30 — CSP enforce ve HSTS 1 yıl
+
+**Yapılanlar:**
+- `/opt/superbi/frontend` (14 HTML/JS/CSS) tarandı: `0` inline `<script>`, `0` inline `on*=` handler, `0` `eval`/`new Function`.
+- `app.js:2494` (`world.json` fetch) için `https://cdn.jsdelivr.net` adresi `connect-src` içine eklendi.
+- `/etc/nginx/snippets/superbi-security-headers.conf` yedeklendi (`.yedek-20261230`), `Content-Security-Policy` enforce moduna alındı ve HSTS `max-age=31536000` yapıldı.
+- `nginx -t` geçti (diğer sitelerden önceden var olan uyarılar: `ek-2-com-tr-https`, çift `nexmeet.powerbi.com.tr`), reload edildi ve `https://superbi.bidanismanlik.com.tr/` `HTTP/2 200` yanıtında yeni başlıklar doğrulandı.
+- `backups/superbi_2026-12-30_030001.db.gz` `gzip -t` kontrolünden geçti.
+
+## 2026-12-30 — DB geri yükleme testi ve restic kapsamı
+
+**Yapılanlar:**
+- `backups/superbi_2026-12-30_030001.db.gz` geçici dosyaya açıldı (`352 KB`), `PRAGMA integrity_check` → `ok`, 11 tablo doğrulandı (`users: 3`, `connections: 2`, `datasets: 2`, `dashboards: 2`, `datasets_relationships: 91`, `table_profiles: 107`, `query_history: 2`). Geçici dosya silindi.
+- `/opt/yedek/restic_yedek.sh` kontrol edildi: `/opt/superbi/.env` (`DATALENS_DB_ENCRYPTION_KEY` dahil) zaten kapsamdaydı ancak `/opt/superbi/backups` eksikti (`-not -path '*/data/*'`).
+- `/opt/yedek/restic_yedek.sh` yedeklenip (`.yedek-20261230-superbi`) `echo /opt/superbi/backups` eklendi (`bash -n` temiz). `task.md` güncellendi.
+
+## 2026-12-30 — Çapraz filtreleme (Aşama 4), sunucudan GitHub'a alındı
+
+- `feat/cross-filter` (`fb44f42`) ve `3589537` (CSP enforce, HSTS, geri yükleme testi) sunucuda `/opt/superbi` `main`ine doğrudan fast-forward ile girmişti, GitHub'da yoktu. Sunucudan yerel kopyaya `git fetch` ile alındı, PR ile `main`e birleştirildi.
+- Doğrulama: `tests/frontend/*.test.js` 15 dosyanın hepsi geçti (çapraz filtre 10 test); `node --check` temiz. Tarayıcıda denenmedi.
+- Not: `frontend/` nginx tarafından doğrudan sunulduğundan, konteyner yeniden kurulmadan bu frontend değişikliği canlıda etkin olabilir.
+- Bu kodun deploy yedeği (`predeploy-*`) ve imaj etiketi alınmamıştı; geri dönüş için git geçmişi kullanılır.

@@ -136,8 +136,63 @@
     return { ...config, extraFilters: buildFilterDefs(config, filters, values) };
   }
 
+
+  /**
+   * Çapraz filtreleme (Aşama 4): tıklanan grafik etiketine karşılık gelen dashboard filtresini bulur.
+   * Yalnız 'select' veya 'multi_select' türünde, aynı bağlantı/tabloda (canBindFilter) ve aynı kolondaki filtre eşleşir.
+   */
+  function findCrossFilter(config, filters, labelCol) {
+    if (!config || !labelCol || !Array.isArray(filters)) return null;
+    for (const f of filters) {
+      if (!f || !f.source) continue;
+      if (f.type !== "select" && f.type !== "multi_select") continue;
+      if (!canBindFilter(config, f)) continue;
+      if (f.source.column === labelCol) return f;
+    }
+    return null;
+  }
+
+  /**
+   * ECharts tıklama etiketi her zaman metin (string) gelir; filtre seçenekleri yüklüyse
+   * sayısal değer tipini (ör. 2026, 0) korumak için eşleşen ham seçeneği döner.
+   */
+  function matchFilterOption(options, clickedLabel) {
+    if (Array.isArray(options)) {
+      const hit = options.find((o) => String(o) === String(clickedLabel));
+      if (hit !== undefined) return hit;
+    }
+    return clickedLabel;
+  }
+
+  /**
+   * Grafik tıklamasından sonra filtrenin yeni değerini hesaplar (toggle).
+   * - select: aynı değer tekrar tıklanırsa undefined (temizle), farklıysa yeni değer.
+   * - multi_select: varsa çıkar (boşalırsa undefined), yoksa ekle.
+   * - diğer türler (ör. date_range): mevcut değeri değiştirme.
+   */
+  function toggleCrossFilterValue(filter, currentValue, clickedValue) {
+    if (!filter || clickedValue === undefined || clickedValue === null || clickedValue === "") {
+      return currentValue;
+    }
+    if (filter.type === "select") {
+      if (currentValue !== undefined && currentValue !== null && String(currentValue) === String(clickedValue)) {
+        return undefined;
+      }
+      return clickedValue;
+    }
+    if (filter.type === "multi_select") {
+      const list = Array.isArray(currentValue) ? currentValue.slice() : [];
+      const idx = list.findIndex((x) => String(x) === String(clickedValue));
+      if (idx >= 0) list.splice(idx, 1);
+      else list.push(clickedValue);
+      return list.length ? list : undefined;
+    }
+    return currentValue;
+  }
+
   return {
     AGG_FORMULA, MAX_GROUPS, isServerAgg, buildAggregateBody, readAggregateRows,
     canBindFilter, queryTable, nextDay, buildFilterDefs, withFilters,
+    findCrossFilter, matchFilterOption, toggleCrossFilterValue,
   };
 });
