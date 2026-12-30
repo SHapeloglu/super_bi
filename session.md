@@ -236,3 +236,26 @@ Kayıtlar tarih sırasıyla (eskiden yeniye). Eski `docs/SESSION.md` kayıtları
 
 - Doğrulandı: `main` HEAD `4be766b`; konteyner `superbi` şu an `Exited (0)` (AutoSleep; 2026-12-14 kaydındaki "running" anlık durumdu), `restart: unless-stopped`; systemd `superbi` inactive. `/` diski %84 (bölüm büyütüldü). Yeni kod değişikliği yok.
 - README'ye 2026-12-14 sertleştirme ve çoklu seçim notu eklendi. README'nin systemd bölümü hâlâ referans amaçlıdır (canlı kurulum Docker).
+
+## 2026-12-14 — Native dashboard filtreleri (Aşama 1-3), kayıt 2026-12-30'da eklendi
+
+- Canlıda: tekil seçim, veri seti bağlı widget'lar, `date_range` ve `multi_select` (PR #50/#51/#53/#54/#55). Tür `DashboardFilterIn.type` ile `select`, `multi_select`, `date_range`.
+- Koşullar: `select` `=`; `multi_select` tek `IN` (boş/null atılır, 0 korunur); `date_range` `>= başlangıç` ve `< bitişin ertesi günü` (UTC). Taslaktaki `<=` yerine ertesi gün kullanıldı, çünkü zaman damgası kolonunda bitiş günü kaçıyordu (`docs/NATIVE_FILTRELER_TASARIM.md` §12).
+- Veri seti `/run` filtre sınırı 5 → 10 (`DatasetRunIn.filters`); tarih aralığı 2 koşul üretir.
+- Editör tür seçici (Tekil seçim, Çoklu seçim, Tarih aralığı); tür değişince filtre değeri sıfırlanır. Dışa/içe aktarma (`dashboard_io.js`) türü korur, bilinmeyen türü reddeder.
+- Testler: `tests/frontend/widget_filters.test.js` (23), `tests/frontend/dashboard_io_filters.test.js` (10), `tests/unit/test_dashboard_filters.py` (9), `tests/access/test_dataset_run.py::test_filtre_sayisi_siniri`. Tarayıcı e2e betikleri git dışında, yerel `~/superbi-e2e2/` altında (`dashboard_filter_*_check.py`); yerel API 8011, proxy 8012.
+- Geri dönüş etiketleri o gün `superbi:pre-daterange-20261214-1404` ve `superbi:pre-multiselect-20261214-1413` idi; 2026-12-30'da sunucuda yok (bkz. aşağıdaki kayıt).
+
+## 2026-12-14/15 — Sunucu disk temizliği ve harici yedek, kayıt 2026-12-30'da eklendi
+
+- Onayla silinenler: 7 eski `superbi:pre-deploy-*` etiketi ve Docker build cache (~990 MB). Diğer projelerin imaj ve volume'larına dokunulmadı; sahiplerinden onay alınmadan dokunulmayacak. Docker `reclaimable` değeri yanıltıcıdır: durmuş konteynerlerin imajları kullanılıyor sayılır.
+- `superbi` imajlarının tar yedeği: `/root/yedekler/superbi-imajlar-20261215.tar` (86 MB), kopyası D: `YEDEK1T\superbi-imajlar\`; sha256 eşleşti.
+- restic deposu (36 GB; etiketler `gece`, `dq-secrets`, `dq-docs`) D: `YEDEK1T\restic-repo`ya kopyalanıyor (WSL, `rsync --partial --no-times`). 2026-12-17'de aktarım kod 23 ile bitti; doğrulama ve `restic check` yapılmadı.
+- `gece` saklama politikası 7/4/6'ya indirilip kullanıcı onayıyla 14/8/12'ye geri alındı; şu anki değer 14/8/12.
+- Yerel `C:` diski %98 dolu (~5 GB boş), işlem yapılmadı.
+
+## 2026-12-30 — md denetimi (üçüncü geçiş)
+
+- GitHub `origin/main`, sunucu `/opt/superbi` ve yerel kopya `2ce0db9`; 10 md dosyasının sha256 özeti GitHub ile sunucuda aynı, sunucuda commit'siz değişiklik yok. Konteyner `Exited (0)` (AutoSleep).
+- Bulunan sapmalar düzeltildi: `CLAUDE.md` "canlı kod `release/2026-11-09`" bilgisi; `architect.md` (filtreler, giriş sınırı, önbellek sınırı, deploy notu); `README.md` giriş sınırı ortam değişkenleri; `backlog.md` tarihi; tasarım notunun "taslak" durumu; `task.md` açık operasyon maddeleri.
+- Sunucuda yalnız `superbi:latest` kalmış; 2026-12-14 geri dönüş etiketlerinin kaldırılma nedeni bilinmiyor.

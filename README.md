@@ -221,6 +221,7 @@ Güncel durum için [`task.md`](task.md) ve [`backlog.md`](backlog.md) dosyalar�
 - SQLite bağlantıları yalnız `DATALENS_SQLITE_ROOT` altında ve salt okunur açılır; uygulama metadata DB'si bağlantı olarak kullanılamaz
 - Veritabanı host'ları `DATALENS_ALLOWED_DB_HOSTS` ile sınırlandırılabilir; tanımsızsa loopback ve link-local adresler (ör. `169.254.169.254`) engellenir
 - Zorunlu ortam değişkenleri: `DATALENS_JWT_SECRET`, `DATALENS_DB_ENCRYPTION_KEY`, `DATALENS_DB` (tanımsızsa uygulama başlamaz)
+- Giriş denemesi sınırı (isteğe bağlı ayar): `DATALENS_LOGIN_MAX_FAILS` (IP+kullanıcı başına, varsayılan 5), `DATALENS_LOGIN_MAX_FAILS_PER_IP` (IP başına, varsayılan 20), `DATALENS_LOGIN_WINDOW_SECONDS` (pencere, varsayılan 900). Aşılınca giriş 429 döner. `X-Real-IP` yalnız yerel/özel adresten gelen eşten (ters vekil) kabul edilir.
 
 ## Teknoloji Yığını
 
