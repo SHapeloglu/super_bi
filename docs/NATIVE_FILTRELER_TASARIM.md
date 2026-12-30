@@ -127,6 +127,6 @@ Sapma 2 kapandı: veri setiyle çalışan widget'lar da bağlanabilir. Widget ay
 
 - Gösterim modunda grafik etiketine tıklanınca, etiket kolonu (`labelCol`) ile aynı bağlantı/tablo/kolondaki `select` veya `multi_select` filtresi bulunur (`WidgetQuery.findCrossFilter`) ve değeri değişir. `date_range` çapraz filtrelenmez.
 - `select`: aynı değere tekrar tıklayınca filtre temizlenir. `multi_select`: değer varsa çıkarılır, yoksa eklenir; liste boşalırsa filtre kalkar. ECharts etiketi her zaman metin olduğundan, seçenekler yüklüyse sayısal tür korunur (`matchFilterOption`).
-- Shift+tık, eşleşen filtre yoksa ve düzenleme modunda eski davranış (ham satır penceresi, `openDrillDetail`) sürer.
+- Eski davranış (ham satır penceresi, `openDrillDetail`) şu durumlarda sürer: Shift+tık, eşleşen filtre yok ya da düzenleme modu.
 - Filtre çubuğuna aktif filtre varken "Filtreleri temizle" düğmesi eklendi.
 - Testler: `tests/frontend/cross_filter.test.js` (10). Tarayıcı e2e doğrulaması yapılmadı.
