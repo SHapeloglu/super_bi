@@ -6,4 +6,4 @@ PyMySQL>=1.1
 oracledb
 
 # FastAPI TestClient (starlette.testclient) için HTTP istemcisi; tests/security/test_upload_import.py kullanır.
-httpx2
+httpx2>=2.18,<3.0
