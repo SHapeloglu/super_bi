@@ -29,3 +29,7 @@ oracledb>=2.0
 lark>=1.1,<2.0
 # NLQ kolon eşleme (app/services/nlq/slot_filler.py).
 rapidfuzz>=3.0,<4.0
+
+# Dosyadan veri seti (app/services/file_import.py): .xlsx okuma ve çok parçalı form yükleme (/api/uploads).
+openpyxl>=3.1,<4.0
+python-multipart>=0.0.9

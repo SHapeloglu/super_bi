@@ -24,14 +24,17 @@ export function createApiClient(baseUrl) {
    * Başlık X-SuperBI-Istemci: web sunucudaki CSRF kontrolü içindir; çerezle yapılan yazma isteklerinde zorunludur.
    */
   async function request(method, path, body) {
-    const headers = { "Content-Type": "application/json", "X-SuperBI-Istemci": "web" };
+    // FormData (dosya yükleme) tarayıcının kendi çok parçalı Content-Type'ı ile gider; diğerleri JSON'dur.
+    const isForm = typeof FormData !== "undefined" && body instanceof FormData;
+    const headers = { "X-SuperBI-Istemci": "web" };
+    if (!isForm) headers["Content-Type"] = "application/json";
 
     const res = await fetch(baseUrl + path, {
       method,
       headers,
       credentials: "same-origin",
       // GET isteklerinde gövde yoktur; body undefined ise fetch'e undefined verilir ve gövde gönderilmez.
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     });
 
     let data = null;
@@ -200,6 +203,13 @@ export function createApiClient(baseUrl) {
      * Dashboard'u id ile siler.
      */
     deleteDashboard: (id) => request("DELETE", `/api/dashboards/${encodeURIComponent(id)}`),
+
+    // ---- dosyadan veri (Excel / CSV) ----
+    /**
+     * Excel (.xlsx) ya da CSV dosyasını yükler. formData, 'file' alanını taşıyan bir FormData olmalıdır.
+     * Dönüş: conn_id, table (veri seti için tablo adı), row_count, columns ve sample.
+     */
+    uploadFile: (formData) => request("POST", "/api/uploads", formData),
 
     // ---- datasets (kayıtlı sorgular — birden fazla widget aynı tanımı paylaşabilir) ----
     listDatasets: () => request("GET", "/api/datasets"),

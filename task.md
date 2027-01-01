@@ -14,6 +14,7 @@ Son güncelleme: 2026-12-30 (açık operasyon maddeleri eklendi). Kaynak: 2026-1
 - [ ] Gömme (imzalı token, frame-ancestors, CSP) (Faz 4.1); RLS UI'dan sonra.
 - [ ] Gösterge (gauge) grafik türü; pivot ve ısı haritası iki boyutlu veri modeli gerektirir.
 - [ ] README ve belgelerde yeni özellikler (XLSX, JSON aktarımı, huni, drill-down).
+- [ ] Dosyadan veri seti (Excel/CSV, `/api/uploads`): ilk sürüm PR ile eklendi; yükleme `DATALENS_SQLITE_ROOT` gerektirir. Kalan: bağlantı silinince `_uploads/` dosyasını temizleme, kolon tipini kullanıcının değiştirebilmesi, xlsx çok sayfa seçimi.
 
 ### Operasyon: yedek (2026-12-30)
 - [ ] restic deposunun (`/root/yedekler/restic-repo`) D: `YEDEK1T\restic-repo` kopyası doğrulanacak: son rsync kod 23 ile bitti (4 dosyada rename hatası), doğrulama geçişi SSH kopmasıyla yarım kaldı, `restic check` çalıştırılmadı. Doğrulanmadan sunucudaki yedekler silinmez.
