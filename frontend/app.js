@@ -662,6 +662,9 @@ async function renderConnectionsView(root) {
   }
   root.appendChild(formCard);
 
+  // Dosyadan veri seti: admin ve editor (veri seti oluşturabilen roller).
+  if (SuperBIRole.canEditContent(state.role)) renderFileUploadCard(root);
+
   const listCard = el("div", { class: "card" });
   listCard.appendChild(el("h3", {}, "Mevcut Bağlantılar"));
   const listBody = el("div", { id: "conn-list-body" }, el("p", { class: "muted" }, "Yükleniyor…"));
@@ -676,6 +679,81 @@ async function renderConnectionsView(root) {
     listBody.innerHTML = "";
     listBody.appendChild(el("p", { class: "error-text" }, "Bağlantılar yüklenemedi."));
   }
+}
+
+/**
+ * Dosyadan veri seti kartı: .xlsx ya da .csv seçilir ve yüklenir; kolonlar, tipler ve birkaç satır gösterilir,
+ * ardından bu veriden veri seti oluşturulur. Sunucu yüklenen dosyayı SQLite'a çevirip bağlantı olarak kaydeder.
+ * Parametre: root = kartın ekleneceği kapsayıcı öğe.
+ */
+function renderFileUploadCard(root) {
+  const card = el("div", { class: "card" });
+  card.appendChild(el("h3", {}, "Dosyadan Veri Seti (Excel / CSV)"));
+  card.appendChild(el("p", { class: "muted" },
+    "En fazla 10 MB. Excel dosyasında ilk sayfa okunur. Türkçe biçimler (noktalı virgül, 1.234,56, 31.12.2026) otomatik tanınır."));
+
+  const fileInput = el("input", { type: "file", accept: ".csv,.xlsx", id: "upload-file" });
+  const uploadBtn = el("button", { class: "btn btn-primary", style: "margin-left:8px" }, "Yükle");
+  card.appendChild(el("div", {}, [fileInput, uploadBtn]));
+
+  const resultBox = el("div", { id: "upload-result", style: "margin-top:12px" });
+  card.appendChild(resultBox);
+  root.appendChild(card);
+
+  uploadBtn.addEventListener("click", () =>
+    withBusy(uploadBtn, async () => {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) { toast("Önce bir dosya seçin", "error"); return; }
+      if (!SuperBIFileUpload.isAllowedFile(file.name)) { toast("Yalnız .csv ve .xlsx dosyaları desteklenir", "error"); return; }
+      try {
+        const form = new FormData();
+        form.append("file", file, file.name);
+        const upload = await api.uploadFile(form);
+        renderUploadResult(resultBox, upload);
+        toast(`Dosya yüklendi: ${upload.row_count} satır`, "success");
+      } catch (e) { handleApiError(e, "Dosya yüklenemedi"); }
+    })
+  );
+}
+
+/**
+ * Yükleme sonucunu kutuya çizer: kolon listesi (özgün başlık, sorgularda kullanılacak ad, tip), ilk satırlar
+ * ve veri seti adı ile 'Veri Seti Oluştur' düğmesi.
+ */
+function renderUploadResult(container, upload) {
+  container.innerHTML = "";
+  container.appendChild(el("p", {},
+    `${upload.row_count} satır, ${upload.columns.length} kolon algılandı. Bağlantı: ${upload.name}`));
+
+  const colTable = el("table", {}, [
+    el("thead", {}, el("tr", {}, [el("th", {}, "Başlık"), el("th", {}, "Sorgularda ad"), el("th", {}, "Tip")])),
+    el("tbody", {}, upload.columns.map((c) =>
+      el("tr", {}, [el("td", {}, c.label), el("td", {}, c.name), el("td", {}, SuperBIFileUpload.typeLabel(c.type))]))),
+  ]);
+  container.appendChild(colTable);
+
+  if (upload.sample && upload.sample.length) {
+    container.appendChild(el("p", { class: "muted" }, "İlk satırlar"));
+    container.appendChild(el("table", {}, [
+      el("thead", {}, el("tr", {}, upload.columns.map((c) => el("th", {}, c.label)))),
+      el("tbody", {}, upload.sample.map((r) =>
+        el("tr", {}, r.map((v) => el("td", {}, v === null ? "" : String(v)))))),
+    ]));
+  }
+
+  const nameInput = el("input", { id: "upload-dataset-name", value: SuperBIFileUpload.defaultDatasetName(upload.name) });
+  const createBtn = el("button", { class: "btn btn-primary", style: "margin-left:8px" }, "Veri Seti Oluştur");
+  container.appendChild(el("div", { style: "margin-top:12px" }, [nameInput, createBtn]));
+
+  createBtn.addEventListener("click", () =>
+    withBusy(createBtn, async () => {
+      try {
+        const body = SuperBIFileUpload.buildUploadDatasetBody(upload, nameInput.value);
+        await api.createDataset(body);
+        toast(`Veri seti oluşturuldu: ${body.name}`, "success");
+      } catch (e) { handleApiError(e, "Veri seti oluşturulamadı"); }
+    })
+  );
 }
 
 /**
