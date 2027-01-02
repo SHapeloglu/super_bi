@@ -933,6 +933,13 @@ async function renderQueryView(root) {
   ]));
   root.appendChild(topCard);
 
+  // Türkçe soru kutusu: soru planı /api/nlq/plan'dan gelir, çalıştırma mevcut /api/query/run yolundan geçer.
+  window.SuperBINlq.mount(root, {
+    el, api, toast,
+    getConnId: () => connSel.value,
+    isShared: (connId) => SuperBIShared.isShared(state.sharedConnections, connId),
+  });
+
   const builderCard = el("div", { class: "card", id: "qb-builder-card" });
   builderCard.style.display = "none";
   root.appendChild(builderCard);

@@ -154,6 +154,10 @@ export function createApiClient(baseUrl) {
      */
     runQuery: (body) => request("POST", "/api/query/run", body),
     /**
+     * Türkçe soruyu sorgu planına çevirir (çalıştırmaz). body: { conn_id, question }. Anlaşılmayan soruda success=false ve message döner.
+     */
+    nlqPlan: (body) => request("POST", "/api/nlq/plan", body),
+    /**
      * Daha önce çalıştırılıp önbelleğe alınmış bir sorguyu kalıcı hale getirir. cacheKey: runQuery'nin döndürdüğü anahtar.
      */
     commitQuery: (cacheKey) => request("POST", "/api/query/commit", { cache_key: cacheKey }),
