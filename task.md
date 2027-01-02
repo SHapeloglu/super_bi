@@ -52,7 +52,7 @@ Son güncelleme: 2026-12-30 (açık operasyon maddeleri eklendi). Kaynak: 2026-1
 - [ ] Oturum token'ı `localStorage` (`sb_token`) — XSS olursa okunur (risk düşük).
 
 ### Sonraki sıra (öncelik sırasıyla; ayrıntı backlog.md)
-- [ ] Kural tabanlı Türkçe NLQ (Kademe 1, LLM yok): `app/services/nlq/` altında kod var; ilk kalıp Top-N. Hangi kalıbın bittiği doğrulanmalı.
+- [x] Kural tabanlı Türkçe NLQ, ilk dilim (LLM yok): `POST /api/nlq/plan` + Sorgu Oluşturucu'da "Türkçe soru sor" kutusu. Kalıplar: "en çok/az X N Y" (gruplu biçimi reddedilir) ve "Y'ye göre toplam X" (en fazla 100 satır). Çalıştırma `/api/query/run` yolundan geçer. Sonraki kalıplar backlog.md'de.
 - [ ] DuckDB ingest — cross-DB JOIN, incremental refresh. İşletim kararları backlog.md'de (on-demand, geçici mod, disk %85 eşiği); önkoşul: Docker imaj temizliği (onay bekliyor).
 - [ ] Excel/CSV/JSON dosya kaynağı.
 - [ ] Production VPS kapasite kararı (RAM yükseltme veya ayrı VPS).

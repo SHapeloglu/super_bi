@@ -93,3 +93,39 @@ def detect_top_n(text: str):
         group_hint=(m.group("group_hint").strip() if m.group("group_hint") else None),
         raw_text=text.strip(),
     )
+
+
+# Gruplu toplam kalıbı: "Ürüne göre toplam satış", "Kategoriye göre toplam stok".
+# Her boyut değeri için ölçünün toplamını verir; sonuç en çoktan en aza sıralanır.
+GROUP_TOTAL_PATTERN = re.compile(
+    r"(?P<dimension_hint>[\wçğıöşüÇĞİÖŞÜ]+)['’]?(?:ine|ına|üne|une|nin|nın|nun|nün|ye|ya|e|a)\s+g[öo]re\s+"
+    r"toplam\s+"
+    r"(?P<metric_hint>[\wçğıöşüÇĞİÖŞÜ]+(?:\s+[\wçğıöşüÇĞİÖŞÜ]+)?)"
+    r"\s*[?.!]*\s*$",
+    re.IGNORECASE | re.UNICODE,
+)
+
+# Gruplu toplamda en fazla bu kadar satır döner; tam döküm yerine en büyük gruplar gösterilir.
+GROUP_TOTAL_LIMIT = 100
+
+
+def detect_group_total(text: str):
+    """'X'e göre toplam Y' kalıbını TopNIntent olarak döner (yön DESC, n=GROUP_TOTAL_LIMIT). Eşleşme yoksa None."""
+    if not text or not text.strip():
+        return None
+    m = GROUP_TOTAL_PATTERN.search(text.strip())
+    if not m:
+        return None
+    # "kategoriye" gibi sesli ile biten sözcüklerde ek başındaki 'y' kaynak kelimenin parçası değildir;
+    # regex en uzun kök aradığı için onu köke dahil eder, burada atılır.
+    dimension = m.group("dimension_hint").strip()
+    if dimension.lower().endswith("y") and len(dimension) > 2:
+        dimension = dimension[:-1]
+    return TopNIntent(
+        direction="DESC",
+        metric_hint=m.group("metric_hint").strip(),
+        n=GROUP_TOTAL_LIMIT,
+        dimension_hint=dimension,
+        group_hint=None,
+        raw_text=text.strip(),
+    )

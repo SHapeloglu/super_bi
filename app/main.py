@@ -119,7 +119,7 @@ async def generic_handler(request: Request, exc: Exception):
 # ── Router'lar ──────────────────────────────────────────────────────
 
 # Router modülleri burada import edilir. E402 uyarısı (import yeri) bilerek bastırılmıştır.
-from app.api import auth, connections, drivers, schema, query, dashboard, history, datasets, analyze, users, shares  # noqa: E402
+from app.api import auth, connections, drivers, schema, query, dashboard, history, datasets, analyze, users, shares, nlq  # noqa: E402
 
 app.include_router(auth.router,        prefix="/api/auth",       tags=["auth"])
 app.include_router(users.router,       prefix="/api/users",      tags=["users"])
@@ -132,6 +132,7 @@ app.include_router(dashboard.router,   prefix="/api/dashboards", tags=["dashboar
 app.include_router(history.router,     prefix="/api/history",    tags=["history"])
 app.include_router(datasets.router,    prefix="/api/datasets",   tags=["datasets"])
 app.include_router(analyze.router,     prefix="/api/analyze",    tags=["analyze"])
+app.include_router(nlq.router,         prefix="/api/nlq",        tags=["nlq"])
 
 
 @app.get("/api/health", tags=["health"])
