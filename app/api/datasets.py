@@ -20,7 +20,8 @@ from pydantic import Field
 from app.core.repository import Dataset, DatasetRepository, ConnectionRepository
 from app.deps import get_dataset_repo, get_repo, get_current_user, require_role, get_share_repo, get_registry, get_executor, resolve_connection_engine, resolve_dataset_connection, get_rls_repo, get_attr_repo, get_conn_grant_repo
 from app.core.conn_share import ConnectionShareRepository
-from app.core.rls import RuleRepository, AttributeRepository, build_rls_filters, RLSError
+from app.core.rls import (RuleRepository, AttributeRepository, build_query_rls_filters,
+                           query_table_refs, RLSError, RLSAmbiguousError)
 from app.core.connector_registry import quote_identifier
 from pydantic import model_validator
 from typing import Any
@@ -418,14 +419,18 @@ def run_dataset(
             raise HTTPException(status_code=400, detail="Filtre veri setinin ana tablosunda olmalı")
 
     # Satır bazlı güvenlik: admin dışındaki herkes (sahip dahil) kuralların altındadır.
-    rls_filters = []
-    if current.role != "admin":
-        try:
-            rls_filters = build_rls_filters(rls_repo.list_for(dataset_id), current.user_id,
-                                            ds.base_table, attr_repo)
-        except RLSError:
-            raise HTTPException(status_code=403,
-                                detail="Bu veri seti için gerekli kullanıcı özniteliği tanımlı değil")
+    # Kurallar sorgudaki her tablo için (ana tablo + join'ler) bağlantıdaki ilgili veri setlerinden toplanır;
+    # sorgu yolu (/api/query) ile aynı kural (bkz. rls.build_query_rls_filters).
+    try:
+        rls_filters = build_query_rls_filters(
+            ds.conn_id, current, query_table_refs(ds.base_table, ds.schema_name, ds.joins),
+            repo, rls_repo, attr_repo)
+    except RLSError:
+        raise HTTPException(status_code=403,
+                            detail="Bu veri seti için gerekli kullanıcı özniteliği tanımlı değil")
+    except RLSAmbiguousError:
+        raise HTTPException(status_code=403,
+                            detail="Bu veri seti için satır kuralları belirsiz (aynı tablo adı farklı şemalarda)")
 
     try:
         sql, params = sql_builder.build(

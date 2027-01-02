@@ -90,3 +90,69 @@ def build_rls_filters(rules: list[dict], user_id: str, base_table: str, attrs: A
         filtreler.append({"table": base_table, "column": r["column_name"],
                           "operator": r["operator"], "value": deger})
     return filtreler
+
+
+class RLSAmbiguousError(Exception):
+    """Sorgudaki bir tablo için RLS kuralı var ama tablo adı belirsiz (aynı ad farklı şemalarda): reddedilir (fail-closed)."""
+
+
+def _split_name(name: str) -> tuple[Optional[str], str]:
+    """'Şema.Tablo' -> ('Şema', 'Tablo'); 'Tablo' -> (None, 'Tablo')."""
+    if "." in name:
+        schema, table = name.rsplit(".", 1)
+        return schema, table
+    return None, name
+
+
+def query_table_refs(base_table: str, schema: Optional[str], joins) -> list[tuple[Optional[str], str]]:
+    """
+    Sorgunun okuduğu tabloların (şema, tablo) listesi: ana tablo + her join'in t2 tablosu.
+    t1 atlanır: zincirde ya ana tablo ya da önceki t2'dir; ana tablo zaten listededir.
+    joins: JoinDef nesneleri ya da sözlükler.
+    """
+    refs = [_split_name(base_table) if "." in base_table else (schema, base_table)]
+    for j in joins or []:
+        t2 = j["t2"] if isinstance(j, dict) else j.t2
+        refs.append(_split_name(t2))
+    return refs
+
+
+def build_query_rls_filters(conn_id: str, user, tables, dataset_repo, rls_repo, attr_repo) -> list[dict]:
+    """
+    Bir sorgu için uygulanacak RLS filtrelerini (FilterDef sözlükleri) döner.
+
+    Kural: bir tablo için, o bağlantıdaki ANA TABLOSU o tablo olan tüm veri setlerinin kuralları
+    birlikte (AND) uygulanır. Yönetici muaftır (veri seti yoluyla aynı); sahip dahil herkes tabidir.
+    Aynı tablo adı iki farklı şemada geçiyorsa ve kural varsa RLSAmbiguousError fırlatılır.
+    """
+    if getattr(user, "role", None) == "admin":
+        return []
+
+    # Tablo adı (küçük harf) -> sorguda geçen (şema, ad) çiftleri
+    by_name: dict[str, set] = {}
+    display: dict[str, str] = {}
+    for schema, table in tables:
+        key = table.lower()
+        by_name.setdefault(key, set()).add((schema.lower() if schema else None, table.lower()))
+        display.setdefault(key, table)
+
+    # Bu tablolar için bağlantıdaki tüm veri setlerinin kuralları (tekilleştirilmiş)
+    rules_by_name: dict[str, dict] = {}
+    for ds in dataset_repo.list_all():
+        if ds.conn_id != conn_id:
+            continue
+        key = _split_name(ds.base_table)[1].lower()
+        if key not in by_name:
+            continue
+        bucket = rules_by_name.setdefault(key, {})
+        for r in rls_repo.list_for(ds.dataset_id):
+            bucket[r["rule_id"]] = r
+
+    filtreler: list[dict] = []
+    for key, bucket in rules_by_name.items():
+        if not bucket:
+            continue
+        if len(by_name[key]) > 1:
+            raise RLSAmbiguousError(key)
+        filtreler += build_rls_filters(list(bucket.values()), user.user_id, display[key], attr_repo)
+    return filtreler

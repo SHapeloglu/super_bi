@@ -15,7 +15,13 @@ from fastapi.responses import StreamingResponse
 from app.deps import (
     get_executor, get_current_user,
     get_registry, get_repo, resolve_connection_engine,
+    get_dataset_repo, get_rls_repo, get_attr_repo,
 )
+from app.core.rls import (
+    RLSError, RLSAmbiguousError, AttributeRepository, RuleRepository,
+    build_query_rls_filters, query_table_refs,
+)
+from app.models.schemas import FilterDef
 from app.core.connector_registry import ConnectorRegistry
 from app.core.repository import ConnectionRepository
 from app.models.schemas import (
@@ -28,6 +34,20 @@ from app.services.query_executor import QueryExecutor
 from app.services.sql_builder import sql_builder
 
 router = APIRouter()
+
+
+def _rls_filters(conn_id, current, base_table, schema, joins, dataset_repo, rls_repo, attr_repo):
+    """
+    Sorguya uygulanacak satır kuralı filtreleri. Veri seti yolundaki kurallarla aynı (bkz. rls.build_query_rls_filters).
+    Öznitelik eksikse ya da tablo adı belirsizse sorgu reddedilir (403, fail-closed).
+    """
+    try:
+        return [FilterDef(**f) for f in build_query_rls_filters(
+            conn_id, current, query_table_refs(base_table, schema, joins),
+            dataset_repo, rls_repo, attr_repo)]
+    except (RLSError, RLSAmbiguousError):
+        raise HTTPException(status_code=403,
+                            detail="Bu sorgu için gerekli satır kuralları uygulanamıyor (kullanıcı özniteliği eksik ya da tablo belirsiz)")
 
 
 # ---------------------------------------------------------------------------
@@ -88,6 +108,9 @@ def run_query(
     registry:    ConnectorRegistry    = Depends(get_registry),
     repo:        ConnectionRepository = Depends(get_repo),
     executor:    QueryExecutor        = Depends(get_executor),
+    dataset_repo                     = Depends(get_dataset_repo),
+    rls_repo:    RuleRepository       = Depends(get_rls_repo),
+    attr_repo:   AttributeRepository  = Depends(get_attr_repo),
 ):
     """
     Sorguyu çalıştırır (en fazla sample satır) ve sonucu cache'e yazar.
@@ -95,13 +118,16 @@ def run_query(
     """
     # Bağlantı sahiplik kontrolü ve engine bu satırda alınır. Yetki yoksa ya da engine yoksa hata fırlatılır.
     engine, meta = resolve_connection_engine(body.conn_id, current, registry, repo)
+    # Satır kuralları (RLS) kullanıcı filtrelerine EKLENİR; kullanıcı filtresiyle atlanamaz.
+    rls = _rls_filters(meta.conn_id, current, body.base_table, body.schema_name, body.joins,
+                       dataset_repo, rls_repo, attr_repo)
 
     try:
         sql, params = sql_builder.build(
             base_table=body.base_table,
             fields=body.fields,
             joins=body.joins,
-            filters=body.filters,
+            filters=list(body.filters) + rls,
             group_by=body.group_by,
             order_by=body.order_by,
             # Önizleme için istenen satır sayısı SQL LIMIT olarak verilir.
@@ -161,18 +187,23 @@ def stream_query(
     registry:    ConnectorRegistry    = Depends(get_registry),
     repo:        ConnectionRepository = Depends(get_repo),
     executor:    QueryExecutor        = Depends(get_executor),
+    dataset_repo                     = Depends(get_dataset_repo),
+    rls_repo:    RuleRepository       = Depends(get_rls_repo),
+    attr_repo:   AttributeRepository  = Depends(get_attr_repo),
 ):
     """
     Büyük sonuçları NDJSON (her satırı ayrı JSON) akışı olarak döner. Cache kullanmaz.
     Hatalı istekte 400 döner.
     """
     engine, meta = resolve_connection_engine(body.conn_id, current, registry, repo)
+    rls = _rls_filters(meta.conn_id, current, body.base_table, body.schema_name, body.joins,
+                       dataset_repo, rls_repo, attr_repo)
     try:
         sql, params = sql_builder.build(
             base_table=body.base_table,
             fields=body.fields,
             joins=body.joins,
-            filters=body.filters,
+            filters=list(body.filters) + rls,
             group_by=body.group_by,
             order_by=body.order_by,
             limit=body.limit,
